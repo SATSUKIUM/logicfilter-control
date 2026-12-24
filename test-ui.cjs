@@ -7,6 +7,26 @@ p.on("pageerror",console.error);
 await p.addInitScript(()=>{let db=["(0 0xc0a80101 0 0)","0"];window.__TAURI__={core:{invoke:async(cmd, {change}={})=>cmd==="destination"?"Test DB":change?db=change[1]:db}}});
 await p.goto('file://'+process.cwd()+'/ui/index.html');
 assert.equal(await p.locator('#names option').count(),5);
+// Use physical coordinates with no locator retries between press and release.
+async function singleClick(field,button,edge=false){
+  await p.focus(field);
+  const {x,y,width,height}=await p.locator(button).boundingBox();
+  await p.mouse.move(x+width/2,y+(edge?0.5:height/2));
+  await p.mouse.down();
+  assert(await p.evaluate(sel=>document.activeElement.matches(sel),field));
+  await p.mouse.up();
+}
+await p.selectOption('#names','example:3');
+await p.fill('#expr','(');
+await singleClick('#expr','#loadPreset');
+assert.equal(await p.inputValue('#expr'),'0 & 1 & !2');
+await p.fill('#signals','bad');
+await singleClick('#signals','#loadPreset');
+assert(await p.isVisible('#canvas svg'));
+await singleClick('#name','#language');
+assert.equal(await p.innerText('#language'),'日本語');
+await singleClick('#expr','#language',true);
+assert.equal(await p.innerText('#language'),'English');
 const snapshot=()=>p.evaluate(()=>['signals','expr','canvas'].map(id=>{
   const el=document.getElementById(id);
   return el.value??el.innerHTML;
@@ -20,14 +40,27 @@ for(const i of [1,2,3,4,0]){
   assert.deepEqual(await snapshot(),expected);
 }
 await p.fill('#name',await p.locator('#names option').first().innerText());
-await p.click('#storePreset');
+await singleClick('#name','#storePreset');
 await p.reload();
 assert.equal(await p.locator('#names option').count(),6);
 await p.selectOption('#names',{index:5});
 await p.click('#fetchDb');
 assert(await p.isDisabled('#send'));
 await p.click('#loadPreset');
-await p.click('#send',{timeout:2000});
+await p.evaluate(()=>{
+  window.pushes=0;
+  const api=window.__TAURI__.core,invoke=api.invoke;
+  api.invoke=(cmd,args)=>{if(args?.change)window.pushes++;return invoke(cmd,args)};
+});
+await p.focus('#expr');
+const box=await p.locator('#send').boundingBox();
+await p.mouse.move(box.x+box.width/2,box.y+15);
+await p.mouse.down();
+await p.mouse.move(1,1);
+await p.mouse.up();
+assert.equal(await p.evaluate(()=>window.pushes),0);
+await singleClick('#expr','#send');
+assert.equal(await p.evaluate(()=>window.pushes),1);
 assert.equal(await p.innerText('#remote'),'trigger-signals\n'+await p.inputValue('#signals')+'\n\ntrigger-expression\n'+await p.inputValue('#expr'));
 assert((await p.locator('#control').boundingBox()).x < (await p.locator('#viewer').boundingBox()).x);
 await p.fill('#signals','(0 0xc0a80101 0 0)');
@@ -49,7 +82,7 @@ assert(await p.locator('#loadPreset').evaluate(el=>el.classList.contains('presse
 assert.equal(await p.inputValue('#expr'),'0 & 1 & !2');
 assert.match(await p.innerText('#state'),/^Loaded 4/);
 await p.fill('#name','English test');
-await p.click('#storePreset');
+await singleClick('#name','#storePreset');
 assert.match(await p.innerText('#state'),/^Saved English test/);
 await p.evaluate(()=>{
   const api=window.__TAURI__.core,invoke=api.invoke;

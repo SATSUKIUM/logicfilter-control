@@ -34,7 +34,9 @@ function apply([s,e]){
   update();
   sync();
 }
-for(const type of ["input","change","click"]) document.addEventListener(type,sync);
+for(const id of ["signals","expr"]) $(id).addEventListener("input",sync);
+$("example").addEventListener("change",sync);
+$("restore").addEventListener("click",sync);
 const prefix="logicfilter:";
 function names(selected=$("names").value){
   const defaults=document.createElement("optgroup");
@@ -58,6 +60,16 @@ function localize(){
   sync();
 }
 $("language").addEventListener("click",localize);
+// Keep focus stable until release. Only a completed click may run an action.
+const editing=()=>document.activeElement?.matches("#control input, #control textarea");
+document.addEventListener("mousedown",event=>{
+  if(event.button===0 && editing() && event.target.closest("button:enabled")){
+    event.preventDefault();
+  }
+},true);
+document.addEventListener("click",event=>{
+  if(editing() && event.target.closest("button:enabled")) document.activeElement.blur();
+},true);
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
   if(!button)return;
@@ -65,7 +77,7 @@ document.addEventListener("click",event=>{
   void button.offsetWidth;
   button.classList.add("pressed");
   setTimeout(()=>button.classList.remove("pressed"),350);
-},true);
+});
 function presetAction(save){
   const choice=$("names").value;
   if(!save&&choice.startsWith("example:")){

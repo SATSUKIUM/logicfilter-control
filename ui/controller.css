@@ -20,5 +20,4 @@
 @media print{#control,main>.bar:first-child{display:none}.workspace{display:block;margin:0}}
 button:disabled{cursor:not-allowed;opacity:.58}
 button:enabled:active,button.pressed{filter:brightness(.83);box-shadow:inset 0 0 0 2px #16998d}
-button:enabled:active{transform:translateY(1px)}
 #state{min-height:1.65em;color:#155c65;overflow-wrap:anywhere}
