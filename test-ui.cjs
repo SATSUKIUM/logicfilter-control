@@ -27,6 +27,14 @@ await singleClick('#name','#language');
 assert.equal(await p.innerText('#language'),'日本語');
 await singleClick('#expr','#language',true);
 assert.equal(await p.innerText('#language'),'English');
+await p.selectOption('#example',{index:0});
+await p.dispatchEvent('#example','change');
+for(const selector of ['#formula span','.output-formula tspan']){
+  const sizes=await p.locator(selector).evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
+  assert(sizes[0]>sizes[1] && sizes[0]===sizes.at(-1));
+}
+await p.fill('#expr','((0 & 1) | 0)');
+assert(await p.locator('#canvas svg > text tspan').count()>=2);
 const snapshot=()=>p.evaluate(()=>['signals','expr','canvas'].map(id=>{
   const el=document.getElementById(id);
   return el.value??el.innerHTML;
@@ -38,6 +46,13 @@ for(const i of [1,2,3,4,0]){
   await p.selectOption('#names','example:'+i);
   await p.click('#loadPreset');
   assert.deepEqual(await snapshot(),expected);
+  assert(await p.evaluate(()=>{
+    const svg=document.querySelector('#canvas svg');
+    const area=svg.viewBox.baseVal;
+    const lines=Array.from(svg.querySelectorAll('.output-formula text'),n=>n.getBBox());
+    return lines.every((r,i)=>r.x+r.width<=area.width && r.y+r.height<=area.height &&
+      (!i||r.y>=lines[i-1].y+lines[i-1].height));
+  }));
 }
 await p.fill('#name',await p.locator('#names option').first().innerText());
 await singleClick('#name','#storePreset');

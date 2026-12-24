@@ -88,6 +88,35 @@ function formula(node) {
   if (node.op==="!") return "!"+parts[0];
   return parts.length===1 ? parts[0] : "("+parts.join(" "+node.op+" ")+")";
 }
+// Size each pair from its contents, before breaking the SVG into lines.
+function formatExpression(source,svg=false,limit=Infinity){
+  const stack=[], heights=[];
+  for(let i=0;i<source.length;i++){
+    if(source[i]==="(") stack.push({start:i,height:0});
+    if(source[i]!==")"||!stack.length) continue;
+    const pair=stack.pop();
+    heights[pair.start]=heights[i]=pair.height;
+    const parent=stack.at(-1);
+    if(parent) parent.height=Math.max(parent.height,pair.height+1);
+  }
+  const lines=[""];
+  let width=0;
+  for(const match of source.matchAll(/\S+/g)){
+    const word=match[0];
+    if(width && width+1+word.length>limit){lines.push("");width=0;}
+    if(width){lines[lines.length-1]+=" ";width++;}
+    width+=word.length;
+    lines[lines.length-1]+=word.split("").map((ch,j)=>{
+      const h=heights[match.index+j];
+      if(!h) return ch==="&"?"&amp;":ch==="<"?"&lt;":ch;
+      const extra=0.9*h/(h+3);
+      return svg
+        ? '<tspan font-size="'+(13*(1+extra))+'" baseline-shift="'+(-4.5*extra)+'">'+ch+'</tspan>'
+        : '<span style="font-size:'+(1+extra)+'em;vertical-align:'+(-0.35*extra/(1+extra))+'em;line-height:1">'+ch+'</span>';
+    }).join("");
+  }
+  return lines;
+}
 const active = new Set();
 let decimal = false;
 function diagram(model, expr, interactive=false) {
@@ -136,20 +165,11 @@ function diagram(model, expr, interactive=false) {
     '<rect x="'+(trigX-52)+'" y="'+(out.y-18)+'" width="104" height="36" rx="7" fill="'+color+'"/>'+
     text(trigX,out.y+5,"TRIG = "+Number(out.on),14,"white");
   // Keep the expanded expression in the output column, clear of the wires.
-  const lines = [];
-  let line = "OUT =";
-  for (const word of formula(root).split(" ")) {
-    if (line.length + word.length > 37) {
-      lines.push(line);
-      line = "";
-    }
-    line += (line ? " " : "") + word;
-  }
-  lines.push(line);
+  const lines=formatExpression("OUT = "+formula(root),true,31);
   nodes += '<g class="output-formula">' + lines.map((part,i) =>
-    text(trigX,out.y+42+i*19,part.replaceAll("&","&amp;"),13,ink)
+    text(trigX,out.y+46+i*32,part,13,ink)
   ).join(" ") + "</g>";
-  const bottom = out.y+42+lines.length*19;
+  const bottom = out.y+46+lines.length*32;
   for (const group of unused) {
     y+=30;
     const p=place(group);
@@ -163,8 +183,8 @@ function diagram(model, expr, interactive=false) {
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
   const title=text(16,29,"Input",14,ink,"start")+control+text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13)+
-    text(x(2)+86,29,"OUT = "+expr.replaceAll("&","&amp;"),13,ink,"start");
-  const w=Math.max(width,x(2)+160+expr.length*8);
+    text(x(2)+86,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
+  const w=Math.max(width,x(2)+160+expr.length*9);
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+Math.max(y,bottom)+'" font-family="Noto Serif,Noto Serif JP,serif" font-weight="600">'+
     title+'<path stroke="#d3dfe8" d="M14 45 H'+(w-14)+'"/>'+wires+nodes+'</svg>';
   return {svg,w,on:out.on};
@@ -201,7 +221,7 @@ function update(initial=[]) {
       active.clear();
       for(const i of initial) active.add(current.rows[i].key);
     }
-    $("formula").textContent="OUT = "+formula(current.root);
+    $("formula").innerHTML=formatExpression("OUT = "+formula(current.root))[0];
     $("message").textContent=current.unused.length?tr("未接続　","Unused: ")+current.unused.map(g=>g.label).join(", "):"";
     render();
     $("result").hidden=false;
