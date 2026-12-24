@@ -1,0 +1,15 @@
+[package]
+name="logicfilter-controller"
+version="0.1.0"
+edition="2021"
+
+[build-dependencies]
+tauri-build="2"
+
+[dependencies]
+tauri="2"
+redis="0.27"
+
+[features]
+default=["custom-protocol"]
+custom-protocol=["tauri/custom-protocol"]

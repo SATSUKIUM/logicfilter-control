@@ -1,0 +1,1 @@
+{"productName":"LogicFilter Controller","identifier":"jp.kashima.logicfilter","build":{"frontendDist":"../ui"},"app":{"withGlobalTauri":true,"windows":[{"title":"LogicFilter Controller","width":1230,"height":900}]}}
