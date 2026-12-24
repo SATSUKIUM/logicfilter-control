@@ -133,9 +133,9 @@ function diagram(model, expr, interactive=false) {
     '<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" font-size="'+size+'" fill="'+color+'">'+t+'</text>';
   function place(n) {
     if (n.key) {
-      const on=active.has(n.key), color=on?green:"#615d55";
+      const on=active.has(n.key), color=on?green:"#606566";
       nodes+='<g role="button" tabindex="0" aria-pressed="'+on+'" data-input="'+index+++'" data-key="'+n.key+'" style="cursor:pointer">'+
-        '<rect x="14" y="'+(y-18)+'" width="'+(left-14)+'" height="36" rx="7" stroke="'+color+'" fill="'+(on?"#d4f1df":"#eddcbd")+'"/>'+
+        '<rect x="14" y="'+(y-18)+'" width="'+(left-14)+'" height="36" rx="7" stroke="'+color+'" fill="'+(on?"#d4f1df":"#eeeeee")+'"/>'+
         '<circle cx="31" cy="'+y+'" r="5" stroke="'+color+'" fill="'+(on?green:"white")+'"/>'+
         text(52,y+5,n.label,14,color)+text(74,y+5,entry(n),13,ink,"start")+'</g>';
       y+=49;
@@ -149,7 +149,7 @@ function diagram(model, expr, interactive=false) {
     inputs.forEach((p,i)=>{
       const dy=inputs.length===1?0:(i/(inputs.length-1)-.5)*h*1.45;
       const bend=a-82+Math.abs(dy)*46/h;
-      wires+='<path d="M'+p.x+' '+p.y+' H'+bend+' V'+(b+dy)+' H'+(a-20)+'" stroke="'+(p.on?green:"#a39884")+'" stroke-width="'+(p.on?2.8:1.7)+'" fill="none"/>';
+      wires+='<path d="M'+p.x+' '+p.y+' H'+bend+' V'+(b+dy)+' H'+(a-20)+'" stroke="'+(p.on?green:"#b8bdbd")+'" stroke-width="'+(p.on?2.8:1.7)+'" fill="none"/>';
     });
     const shape=n.op==="&" ? 'M-34 -'+h+' H0 C46 -'+h+' 46 '+h+' 0 '+h+' H-34 Z':
       n.op==="|" ? 'M-36 -'+h+' Q13 -'+h+' 36 0 Q13 '+h+' -36 '+h+' Q-15 0 -36 -'+h+' Z':
@@ -179,14 +179,14 @@ function diagram(model, expr, interactive=false) {
   const control=interactive ? `<g id="dec" transform="translate(-88 0)" role="switch" tabindex="0" aria-checked="${decimal}" aria-label="${hint}" style="cursor:pointer">
     <title>${hint}</title>
     <rect x="154" y="6" width="91" height="34" fill="transparent"/>
-    <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#615d55"}"/>
+    <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#606566"}"/>
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
   const title=text(16,29,"Input",14,ink,"start")+control+text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13)+
     text(x(2)+86,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
   const w=Math.max(width,x(2)+160+expr.length*9);
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+Math.max(y,bottom)+'" font-family="Noto Serif,Noto Serif JP,serif" font-weight="600">'+
-    title+'<path stroke="#cabb9f" d="M14 45 H'+(w-14)+'"/>'+wires+nodes+'</svg>';
+    title+'<path stroke="#ced3d1" d="M14 45 H'+(w-14)+'"/>'+wires+nodes+'</svg>';
   return {svg,w,on:out.on};
 }
 const examples=[
