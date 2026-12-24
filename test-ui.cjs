@@ -7,9 +7,15 @@ p.on("pageerror",console.error);
 await p.addInitScript(()=>{let db=["(0 0xc0a80101 0 0)","0"];window.__TAURI__={core:{invoke:async(cmd, {change}={})=>cmd==="destination"?"Test DB":change?db=change[1]:db}}});
 await p.goto('file://'+process.cwd()+'/ui/index.html');
 assert.equal(await p.locator('#names option').count(),5);
+assert(await p.isHidden('#state'));
+assert.equal(await p.evaluate(()=>{
+  const bottom=document.querySelector('#control>.bar').getBoundingClientRect().bottom;
+  return document.querySelector('#control .inputs').getBoundingClientRect().top-bottom;
+}),16);
 // Use physical coordinates with no locator retries between press and release.
 async function singleClick(field,button,edge=false){
   await p.focus(field);
+  await p.locator(button).scrollIntoViewIfNeeded();
   const {x,y,width,height}=await p.locator(button).boundingBox();
   await p.mouse.move(x+width/2,y+(edge?0.5:height/2));
   await p.mouse.down();
@@ -68,6 +74,7 @@ await p.evaluate(()=>{
   api.invoke=(cmd,args)=>{if(args?.change)window.pushes++;return invoke(cmd,args)};
 });
 await p.focus('#expr');
+await p.locator('#send').scrollIntoViewIfNeeded();
 const box=await p.locator('#send').boundingBox();
 await p.mouse.move(box.x+box.width/2,box.y+15);
 await p.mouse.down();
@@ -99,6 +106,7 @@ await p.selectOption('#names','example:3');
 await p.click('#loadPreset');
 assert(await p.locator('#loadPreset').evaluate(el=>el.classList.contains('pressed')));
 assert.equal(await p.inputValue('#expr'),'0 & 1 & !2');
+assert(await p.isVisible('#state'));
 assert.match(await p.innerText('#state'),/^Loaded 4/);
 await p.fill('#name','English test');
 await singleClick('#name','#storePreset');
