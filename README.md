@@ -7,6 +7,22 @@ Tauri 2 と Rust。ui/index.html はブラウザ単体でプレビュー可能�
 
 Rust と Tauri 2 の OS 別ビルド依存を用意する。Linux では WebKitGTK 4.1 が必要。
 
+### macOS
+
+Finder ではリポジトリ直下の `LogicFilter Controller.app` を開く。
+黒い exec アイコンのファイルは単体の実行ファイル。ローカル用の .app を再生成する場合は Tauri CLI 2 を使用する。
+
+```sh
+cargo tauri build --debug --bundles app
+app="LogicFilter Controller.app"
+ditto "src-tauri/target/debug/bundle/macos/$app" "$app"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+open "$app"
+```
+
+### Linux またはターミナルからの起動
+
 ```sh
 cargo build --manifest-path src-tauri/Cargo.toml
 # 未指定時はオフライン。下記は専用のテスト用 Redis がある場合の例
