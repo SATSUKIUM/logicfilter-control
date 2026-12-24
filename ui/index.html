@@ -59,7 +59,17 @@ select{max-width:100%}
 <div class="bar"><h1>LogicFilter Controller</h1><button class="push" id="language">English</button></div>
 <div class="workspace">
 <section id="control">
+<div class="preset-heading">
 <h2 data-en="Presets">プリセット</h2>
+<button id="deletePreset" disabled data-en="Delete selected">選択中のプリセットを削除</button>
+</div>
+<dialog id="deleteDialog" aria-labelledby="deleteQuestion">
+<p id="deleteQuestion"></p>
+<form method="dialog">
+<button autofocus data-en="Cancel">キャンセル</button>
+<button id="confirmDelete" value="delete" data-en="Delete">削除</button>
+</form>
+</dialog>
 <div class="bar">
 <select id="names" aria-label="プリセット"></select>
 <button id="loadPreset" data-en="Load preset">プリセット読込</button>

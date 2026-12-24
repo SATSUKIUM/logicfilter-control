@@ -50,7 +50,28 @@ function names(selected=$("names").value){
   $("names").replaceChildren(defaults);
   if(saved.children.length)$("names").append(saved);
   if(selected)$("names").value=selected;
+  updateDelete();
 }
+function updateDelete(){
+  $("deletePreset").disabled=!$("names").value.startsWith(prefix);
+}
+$("names").addEventListener("change",updateDelete);
+const dialog=$("deleteDialog");
+$("deletePreset").onclick=()=>{
+  const key=$("names").value;
+  if(!key.startsWith(prefix))return;
+  const name=key.slice(prefix.length);
+  $("deleteQuestion").textContent=tr("「"+name+"」をこの端末から削除しますか？","Delete “"+name+"” from this device?");
+  dialog.returnValue="";
+  dialog.onclose=()=>{
+    if(dialog.returnValue!=="delete")return;
+    localStorage.removeItem(key);
+    if($("name").value.trim()===name)$("name").value="";
+    names("example:"+$("example").selectedIndex);
+    status("「"+name+"」を削除しました","Deleted “"+name+"”");
+  };
+  dialog.showModal();
+};
 function localize(){
   names();
   $("send").title=tr("編集値を Redis に書き込む","Write edited values to Redis");

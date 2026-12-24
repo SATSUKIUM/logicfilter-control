@@ -30,3 +30,13 @@ button:enabled:active,button.pressed{filter:brightness(.83);box-shadow:inset 0 0
   #control :is(textarea,input):focus{outline-color:#17593e}
   #control #name{background:#fafbfb;color:#2e2d2c}
 }
+
+.preset-heading,#deleteDialog form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.preset-heading{justify-content:space-between}
+#deletePreset{font-size:12px;padding:4px 8px}
+#deletePreset:enabled{color:#963d21}
+#deleteDialog{max-width:min(400px,90vw);border:1px solid #ced3d1;border-radius:12px;padding:20px}
+#deleteDialog::backdrop{background:#20262255}
+#deleteQuestion{font-size:15px;overflow-wrap:anywhere;margin:0 0 16px}
+#deleteDialog form{justify-content:flex-end}
+#confirmDelete{background:#963d21;color:white;border:none}
