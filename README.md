@@ -24,3 +24,8 @@ Push は即時実行。parameters:LogicFilter の trigger-signals と trigger-ex
 
 - sh test-db.sh は redis-server、redis-cli、Cargo を使い、一時 Unix ソケットで書き込みと競合を検証する。
 - node test-ui.cjs は Playwright と Chrome を使う。Redis 通信は模擬する。
+
+## アプリアイコン
+
+原画は `ui/icon.svg`。macOS で librsvg の rsvg-convert と iconutil を使い、
+`sh build-icons.sh` で Tauri 用の PNG と ICNS を再生成できる。

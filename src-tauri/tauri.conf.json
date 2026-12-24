@@ -1,1 +1,27 @@
-{"productName":"LogicFilter Controller","identifier":"jp.kashima.logicfilter","build":{"frontendDist":"../ui"},"app":{"withGlobalTauri":true,"windows":[{"title":"LogicFilter Controller","acceptFirstMouse":true,"width":1230,"height":900}]}}
+{
+  "productName": "LogicFilter Controller",
+  "identifier": "jp.kashima.logicfilter",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "LogicFilter Controller",
+        "acceptFirstMouse": true,
+        "width": 1230,
+        "height": 900
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.icns"
+    ]
+  }
+}
