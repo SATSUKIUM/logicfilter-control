@@ -13,12 +13,12 @@ cargo build --manifest-path src-tauri/Cargo.toml
 LF_REDIS_URL=redis://127.0.0.1:16379/2 src-tauri/target/debug/logicfilter-controller
 ```
 
-起動時は右側のみ取得。左側はビューアの初期例。「DB から取得」は左側を置換し、
-「DB 表示を更新」は右側だけを再取得する。右側は取得時点の値で自動購読はしない。
+起動時は下部の Redis 表示のみ取得し、編集欄にはビューアの初期例を表示する。
+Pull（上向き）は Redis の最新値で編集欄を置き換える。Redis 表示は取得時点の値で自動購読はしない。
 
 Push は即時実行。parameters:LogicFilter の trigger-signals と trigger-expression
 が存在し、取得値と一致する場合だけ EVAL で同時更新し HMGET で照合する。
-競合時は右側を更新し、差分を確認する。デバイス側の追従を前提とし、状態遷移や反映確認は行わない。
+競合時は必要に応じて編集値をプリセットに保存してから Pull する。デバイス側の追従を前提とし、状態遷移や反映確認は行わない。
 
 ## テスト
 

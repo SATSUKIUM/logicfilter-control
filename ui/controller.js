@@ -22,7 +22,7 @@ function status(ja,en){
   $("state").textContent=notice();
 }
 function sync(){
-  $("fetchDb").disabled=$("refreshDb").disabled=busy||!window.__TAURI__;
+  $("pull").disabled=busy||!window.__TAURI__;
   const local=read();
   $("send").disabled=busy||!db||equal(local,db)||$("result").hidden;
   $("target").textContent=translate(destination)+(db?tr("　取得 "," · Retrieved ")+time:"");
@@ -53,6 +53,8 @@ function names(selected=$("names").value){
 }
 function localize(){
   names();
+  $("send").title=tr("編集値を Redis に書き込む","Write edited values to Redis");
+  $("pull").title=tr("Redis の値で編集欄を置き換える","Replace edited values with values from Redis");
   $("names").setAttribute("aria-label",tr("プリセット","Preset"));
   $("name").placeholder=tr("保存名","Preset name");
   $("name").setAttribute("aria-label",$("name").placeholder);
@@ -122,8 +124,7 @@ async function request(mode){
   }catch(err){db=null;status(()=>translate(String(err)));}
   finally{busy=false;sync();}
 }
-$("fetchDb").onclick=()=>request("load");
-$("refreshDb").onclick=()=>request("refresh");
+$("pull").onclick=()=>request("load");
 $("send").onclick=()=>request("push");
 busy=!!window.__TAURI__;
 localize();
@@ -136,7 +137,6 @@ if(window.__TAURI__){
   }).catch(err=>{busy=false;sync();status(()=>translate(String(err)));});
 }
 else {
-  $("fetchDb").disabled=$("refreshDb").disabled=true;
   status("ブラウザプレビュー　DB 操作はデスクトップ版で利用できます","Browser preview · DB controls require the desktop app");
 }
 })();

@@ -1,6 +1,6 @@
 .workspace{display:grid;grid-template-columns:clamp(370px,34%,500px) minmax(0,1fr);gap:22px;margin-top:18px;align-items:start}
 #control{margin:0;padding:16px;min-width:0}
-#control>.bar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+#control>.bar{margin-top:10px;display:grid;grid-template-columns:minmax(0,1fr) auto}
 #control .bar>*{min-width:0}
 #name{margin:0}
 #control .inputs{grid-template-columns:minmax(0,1fr);gap:10px;border-top:1px solid #d3dfe8;padding-top:14px;margin-top:16px}
@@ -11,8 +11,10 @@
 #message{overflow-wrap:anywhere}
 #remote{margin:6px 0 0;background:#edf8f5;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;font:13px/1.55 monospace}
 #target{display:block;overflow-wrap:anywhere}
-#send{display:block;margin:12px auto;width:100px;clip-path:polygon(10% 0,90% 0,90% 55%,100% 55%,50% 100%,0 55%,10% 55%);background:#086891;color:white;height:54px;padding:0 0 18px;border:none}
-#send:disabled{background:#61798c;cursor:default}
+.transfer{display:flex;justify-content:center;gap:18px;margin:14px 0}
+.transfer button{width:100px;clip-path:polygon(10% 0,90% 0,90% 55%,100% 55%,50% 100%,0 55%,10% 55%);background:#086891;color:white;height:54px;padding:0 0 18px;border:none}
+#pull{clip-path:polygon(50% 0,100% 45%,90% 45%,90% 100%,10% 100%,10% 45%,0 45%);padding:18px 0 0;background:#087568}
+.transfer button:disabled,#pull:disabled{background:#61798c}
 #state{margin:12px 0 0}
 #viewer{min-width:0}
 #viewer h1{font-size:23px}

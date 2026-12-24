@@ -59,11 +59,11 @@ select{max-width:100%}
 <div class="bar"><h1>LogicFilter Controller</h1><button class="push" id="language">English</button></div>
 <div class="workspace">
 <section id="control">
+<h2 data-en="Presets">プリセット</h2>
 <div class="bar">
 <select id="names" aria-label="プリセット"></select>
 <button id="loadPreset" data-en="Load preset">プリセット読込</button>
 <input id="name" placeholder="保存名" aria-label="保存名"><button id="storePreset" data-en="Save preset">プリセット保存</button>
-<button id="fetchDb" data-en="Load from DB">DB から取得</button><button id="refreshDb" data-en="Refresh DB view">DB 表示を更新</button>
 </div>
 <p id="state" role="status"></p>
 <div class="compare">
@@ -81,7 +81,10 @@ select{max-width:100%}
 </div>
 </div>
 <div id="message" role="alert"></div>
+<div class="transfer">
 <button id="send" disabled>Push</button>
+<button id="pull" disabled>Pull</button>
+</div>
 <div><b>Redis　parameters:LogicFilter</b><small id="target">オフライン</small><pre id="remote">未取得</pre></div>
 </div>
 </section>
