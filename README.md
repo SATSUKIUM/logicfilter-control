@@ -40,4 +40,8 @@ Push は即時実行。parameters:LogicFilter の trigger-signals と trigger-ex
 ## ライセンス
 
 LogicFilter Controller は [MIT License](LICENSE) で公開しています。
+
+本ソフトウェアをもとにした独自の開発・改変・再配布を歓迎します。
+MIT License の条件に従って改変版を公開する際、開発者への個別の許可は不要です。
+
 [同梱の Noto フォント](ui/circuit-fonts/) には SIL Open Font License 1.1 が適用されます。
