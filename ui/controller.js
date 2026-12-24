@@ -5,7 +5,6 @@ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 let db=null,busy=false,time="",destination="オフライン";
 function sync(){
   const local=read();
-  $("draft").textContent=show(local);
   $("send").disabled=busy||!db||equal(local,db)||$("result").hidden;
   $("target").textContent=destination+(db?"　取得 "+time:"");
   $("remote").textContent=db?show(db):"未取得";

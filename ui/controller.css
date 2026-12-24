@@ -1,12 +1,20 @@
-#control{margin-bottom:28px}
-#name{width:200px;margin:0}
-.compare{display:grid;grid-template-columns:1fr 108px 1fr;gap:20px;margin-top:20px;align-items:center}
-.compare>div{min-width:0;align-self:stretch;display:flex;flex-direction:column;gap:8px}
-.compare pre{flex:1;margin:0;background:#f3f7fb;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;font:13px/1.55 monospace}
-#remote{background:#edf8f5}
-#send{clip-path:polygon(0 18%,68% 18%,68% 0,100% 50%,68% 100%,68% 82%,0 82%);background:#086891;color:white;height:66px;padding-right:32px;border:none}
-#send:disabled{background:#61798c}
+.workspace{display:grid;grid-template-columns:clamp(370px,34%,500px) minmax(0,1fr);gap:22px;margin-top:18px;align-items:start}
+#control{margin:0;padding:16px;min-width:0}
+#control>.bar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+#control .bar>*{min-width:0}
+#name{margin:0}
+#control .inputs{grid-template-columns:minmax(0,1fr);gap:10px;border-top:1px solid #d3dfe8;padding-top:14px;margin-top:16px}
+#control .inputs-header{gap:6px;margin:0}
+#control summary{cursor:pointer;color:#41627a;margin-top:6px}
+#control textarea,#control #expr{background:#f7fbff;border-color:#9bb4c8;font:14px/1.5 monospace}
+#control :is(textarea,input):focus{outline:2px solid #086891}
+#message{overflow-wrap:anywhere}
+#remote{margin:6px 0 0;background:#edf8f5;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;font:13px/1.55 monospace}
+#target{display:block;overflow-wrap:anywhere}
+#send{display:block;margin:12px auto;width:100px;clip-path:polygon(10% 0,90% 0,90% 55%,100% 55%,50% 100%,0 55%,10% 55%);background:#086891;color:white;height:54px;padding:0 0 18px;border:none}
+#send:disabled{background:#61798c;cursor:default}
 #state{margin:12px 0 0}
-@media(max-width:740px){.compare{grid-template-columns:1fr;gap:8px}#send{width:100px;justify-self:center;clip-path:polygon(10% 0,90% 0,90% 55%,100% 55%,50% 100%,0 55%,10% 55%);padding:0 0 18px}}
-@media print{#control,main>.bar:first-child{display:none}}
-#language{color:#15486b}#language:hover{color:white}
+#viewer{min-width:0}
+#viewer h1{font-size:23px}
+@media(max-width:850px){.workspace{grid-template-columns:minmax(0,1fr)}}
+@media print{#control,main>.bar:first-child{display:none}.workspace{display:block;margin:0}}

@@ -46,8 +46,8 @@ small{font-family:Shuei,"A P-OTF Shuei MaruGo StdN","Hiragino Maru Gothic ProN",
 option{font-family:Shuei,sans-serif}
 nav{align-items:center;gap:16px;flex-wrap:wrap}
 nav a:nth-child(2){margin-left:auto}
-#language{background:transparent;border-color:#a5bbcc;color:white;min-width:88px}
-#language:hover{background:#285271}
+#language{background:white;border-color:#a5bbcc;color:#15486b;min-width:88px}
+#language:hover{background:#285271;color:white}
 select{max-width:100%}
 @media(max-width:600px){nav a:nth-child(2){order:3;width:100%;margin:0}nav{gap:6px}}
 @media(max-width:780px){.inputs{grid-template-columns:1fr}.push{margin-left:0}section{padding:12px}nav{font-size:12px}}
@@ -57,38 +57,39 @@ select{max-width:100%}
 
 <main>
 <div class="bar"><h1>LogicFilter Controller</h1><button class="push" id="language">English</button></div>
+<div class="workspace">
 <section id="control">
 <div class="bar">
 <select id="names" aria-label="プリセット"></select>
 <button id="loadPreset">プリセット読込</button>
 <input id="name" placeholder="保存名" aria-label="保存名"><button id="storePreset">プリセット保存</button>
-<button class="push" id="fetchDb">DB から取得</button><button id="refreshDb">DB 表示を更新</button>
+<button id="fetchDb">DB から取得</button><button id="refreshDb">DB 表示を更新</button>
 </div>
 <div class="compare">
-<div><b>Controller　編集値</b><small>下のパラメータ欄で編集</small><pre id="draft"></pre></div>
+<div class="edit inputs">
+<div class="bar inputs-header"><h2 data-en="Parameters">パラメータ</h2><small data-en="The circuit updates as you type.">編集すると回路図を自動更新します。</small></div>
+<div><label for="signals">trigger-signals</label><textarea id="signals" rows="6" spellcheck="false"></textarea>
+<small data-en="(group[-subgroup] FEM ID channel offset) Separate entries with spaces or line breaks.">（グループ[-サブグループ]　FEM ID　チャンネル　オフセット）　改行・空白区切り</small></div>
+<div><label for="expr">trigger-expression</label><input id="expr" spellcheck="false">
+<details><summary data-en="Operators and RPN">演算子と RPN</summary><p data-en="Use the operators below to combine group IDs. RPN is also supported.">グループ番号を演算子で結びます。演算子は下表の通り。RPNでも可。</p>
+<table>
+<tr><th scope="row" data-en="Operator">演算子</th><td><code>&amp;</code></td><td><code>|</code></td><td><code>!</code></td></tr>
+<tr><th scope="row" data-en="Logic">論理</th><td>AND</td><td>OR</td><td>NOT</td></tr>
+<tr><th scope="row" data-en="Example">例</th><td><code>0 &amp; 1</code></td><td><code>0 | 1</code></td><td><code>!0</code></td></tr>
+</table></details>
+</div>
+</div>
+<div id="message" role="alert"></div>
 <button id="send" disabled>Push</button>
 <div><b>Redis　parameters:LogicFilter</b><small id="target">オフライン</small><pre id="remote">未取得</pre></div>
 </div>
 <p id="state" role="status"></p>
 </section>
 
+<div id="viewer">
 <div class="bar"><h1 data-en="Trigger circuit">トリガー回路図</h1>
 <select class="push" id="example" aria-label="設定例"><option data-en="1. Subgroups and groups">例 1　サブグループとグループ</option><option data-en="2. Direct inputs only">例 2　直接指定のみ</option><option data-en="3. Direct inputs and subgroups">例 3　直接指定とサブグループの混在</option><option data-en="4. NOT gate">例 4　NOTゲート</option><option data-en="5. Many-input coincidence">例 5　いっぱいコインシデンス</option></select>
 <button id="save" class="primary" data-en="Save SVG">SVG 保存</button><button id="print" data-en="Print / PDF">印刷 / PDF</button><button id="restore" data-en="Reset example">例に戻す</button></div>
-<section class="edit inputs">
-<div class="bar inputs-header"><h2 data-en="Parameters">パラメータ</h2><small data-en="The circuit updates as you type.">編集すると回路図を自動更新します。</small></div>
-<div><label for="signals">trigger-signals</label><textarea id="signals" rows="6" spellcheck="false"></textarea>
-<small data-en="(group[-subgroup] FEM ID channel offset) Separate entries with spaces or line breaks.">（グループ[-サブグループ]　FEM ID　チャンネル　オフセット）　改行・空白区切り</small></div>
-<div><label for="expr">trigger-expression</label><input id="expr" spellcheck="false">
-<p data-en="Use the operators below to combine group IDs. RPN is also supported.">グループ番号を演算子で結びます。演算子は下表の通り。RPNでも可。</p>
-<table>
-<tr><th scope="row" data-en="Operator">演算子</th><td><code>&amp;</code></td><td><code>|</code></td><td><code>!</code></td></tr>
-<tr><th scope="row" data-en="Logic">論理</th><td>AND</td><td>OR</td><td>NOT</td></tr>
-<tr><th scope="row" data-en="Example">例</th><td><code>0 &amp; 1</code></td><td><code>0 | 1</code></td><td><code>!0</code></td></tr>
-</table>
-</div>
-</section>
-<div id="message" role="alert"></div>
 <section id="result">
 <div class="bar"><p id="formula"></p>
 <button class="push" id="clear" data-en="All OFF">全 OFF</button><button id="all" data-en="All ON">全 ON</button></div>
@@ -98,6 +99,7 @@ select{max-width:100%}
 <strong style="color:#66798e"><span>○</span> low</strong></div>
 <p data-en="Every input in a subgroup must be active (AND). Any active input in a group is enough (OR).">同じサブグループは全入力が必要（AND）。同じグループ内ではいずれかの入力が成立すれば通過（OR）。</p>
 </section>
+</div></div>
 </main>
 <script src="circuit.js"></script>
 <script src="controller.js"></script>
