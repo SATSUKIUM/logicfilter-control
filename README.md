@@ -37,4 +37,7 @@ Push は即時実行。parameters:LogicFilter の trigger-signals と trigger-ex
 競合時は必要に応じて編集値をプリセットに保存してから Pull する。デバイス側の追従を前提とし、状態遷移や反映確認は行わない。
 プリセットは端末内の `localStorage` に保存される。アプリ版とブラウザ版で保存先は異なる。
 
+## ライセンス
 
+LogicFilter Controller は [MIT License](LICENSE) で公開しています。
+[同梱の Noto フォント](ui/circuit-fonts/) には SIL Open Font License 1.1 が適用されます。
