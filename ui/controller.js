@@ -18,22 +18,42 @@ function apply([s,e]){
 }
 for(const type of ["input","change","click"]) document.addEventListener(type,sync);
 const prefix="logicfilter:";
-function names(){
-  $("names").replaceChildren(...Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>new Option(k.slice(prefix.length))));
+function names(selected=$("names").value){
+  const defaults=document.createElement("optgroup");
+  defaults.label="標準プリセット";
+  Array.from($("example").options).forEach((o,i)=>defaults.append(new Option(o.text,"example:"+i)));
+  const saved=document.createElement("optgroup");
+  saved.label="保存済み";
+  for(const k of Object.keys(localStorage).filter(k=>k.startsWith(prefix)).sort()){
+    saved.append(new Option(k.slice(prefix.length),k));
+  }
+  $("names").replaceChildren(defaults);
+  if(saved.children.length)$("names").append(saved);
+  if(selected)$("names").value=selected;
 }
+$("language").addEventListener("click",()=>names());
 const status=t=>$("state").textContent=t;
 function presetAction(save){
-  const name=$("name").value.trim();
+  const choice=$("names").value;
+  if(!save&&choice.startsWith("example:")){
+    $("example").selectedIndex=Number(choice.slice(8));
+    preset();
+    sync();
+    $("name").value="";
+    return status($("example").selectedOptions[0].text+" を読み込みました");
+  }
+  const name=save?$("name").value.trim():choice.slice(prefix.length);
   if(!name)return status("プリセット名を入力してください");
   const key=prefix+name;
   const stored=localStorage.getItem(key);
   if(save){
     if(stored&&!confirm(name+" を上書きしますか？")) return;
     localStorage.setItem(key,JSON.stringify(read()));
-    names();
+    names(key);
     status(name+" をこの端末に保存しました");
   }else if(stored){
     apply(JSON.parse(stored));
+    $("name").value=name;
     status(name+" を読み込みました");
   }else status("プリセットが見つかりません");
 }

@@ -59,8 +59,9 @@ select{max-width:100%}
 <div class="bar"><h1>LogicFilter Controller</h1><button class="push" id="language">English</button></div>
 <section id="control">
 <div class="bar">
-<input id="name" list="names" placeholder="プリセット名" aria-label="プリセット名"><datalist id="names"></datalist>
-<button id="loadPreset">プリセット読込</button><button id="storePreset">プリセット保存</button>
+<select id="names" aria-label="プリセット"></select>
+<button id="loadPreset">プリセット読込</button>
+<input id="name" placeholder="保存名" aria-label="保存名"><button id="storePreset">プリセット保存</button>
 <button class="push" id="fetchDb">DB から取得</button><button id="refreshDb">DB 表示を更新</button>
 </div>
 <div class="compare">
