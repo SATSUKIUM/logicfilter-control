@@ -127,15 +127,15 @@ function diagram(model, expr, interactive=false) {
   const x = d=>left+138*d;
   const trigX = x(root.depth)+165;
   const width = trigX+140;
-  const ink = "#1d405c", green = "#007f6b";
+  const ink = "#2e2d2c", green = "#17593e";
   let y=86, wires="", nodes="", index=0;
   const text=(a,b,t,size=13,color=ink,anchor="middle") =>
     '<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" font-size="'+size+'" fill="'+color+'">'+t+'</text>';
   function place(n) {
     if (n.key) {
-      const on=active.has(n.key), color=on?green:"#657d92";
+      const on=active.has(n.key), color=on?green:"#615d55";
       nodes+='<g role="button" tabindex="0" aria-pressed="'+on+'" data-input="'+index+++'" data-key="'+n.key+'" style="cursor:pointer">'+
-        '<rect x="14" y="'+(y-18)+'" width="'+(left-14)+'" height="36" rx="7" stroke="'+color+'" fill="'+(on?"#e0f7ef":"#f7f9fc")+'"/>'+
+        '<rect x="14" y="'+(y-18)+'" width="'+(left-14)+'" height="36" rx="7" stroke="'+color+'" fill="'+(on?"#d4f1df":"#eddcbd")+'"/>'+
         '<circle cx="31" cy="'+y+'" r="5" stroke="'+color+'" fill="'+(on?green:"white")+'"/>'+
         text(52,y+5,n.label,14,color)+text(74,y+5,entry(n),13,ink,"start")+'</g>';
       y+=49;
@@ -149,18 +149,18 @@ function diagram(model, expr, interactive=false) {
     inputs.forEach((p,i)=>{
       const dy=inputs.length===1?0:(i/(inputs.length-1)-.5)*h*1.45;
       const bend=a-82+Math.abs(dy)*46/h;
-      wires+='<path d="M'+p.x+' '+p.y+' H'+bend+' V'+(b+dy)+' H'+(a-20)+'" stroke="'+(p.on?green:"#a7b8c8")+'" stroke-width="'+(p.on?2.8:1.7)+'" fill="none"/>';
+      wires+='<path d="M'+p.x+' '+p.y+' H'+bend+' V'+(b+dy)+' H'+(a-20)+'" stroke="'+(p.on?green:"#a39884")+'" stroke-width="'+(p.on?2.8:1.7)+'" fill="none"/>';
     });
     const shape=n.op==="&" ? 'M-34 -'+h+' H0 C46 -'+h+' 46 '+h+' 0 '+h+' H-34 Z':
       n.op==="|" ? 'M-36 -'+h+' Q13 -'+h+' 36 0 Q13 '+h+' -36 '+h+' Q-15 0 -36 -'+h+' Z':
       'M-34 -23 L25 0 L-34 23 Z M35 0 A5 5 0 1 1 25 0 A5 5 0 1 1 35 0';
-    nodes+='<g transform="translate('+a+' '+b+')" stroke="'+color+'" stroke-width="2" fill="'+(on?"#d4f5e9":"#fff")+'">'+
+    nodes+='<g transform="translate('+a+' '+b+')" stroke="'+color+'" stroke-width="2" fill="'+(on?"#72cf9d":"#fff")+'">'+
       (pass?'<rect x="-34" y="-14" width="68" height="28" rx="14"/>':'<path d="'+shape+'"/>')+'</g>'+
       text(a+(n.op==="!"?-14:0),b+5,pass?n.label:({"&":"AND","|":"OR","!":"NOT"})[n.op],n.op==="!"?11:14,color);
     if(!pass && n.label) nodes+=text(a,b-h-7,n.label,12,ink);
     return {x:a+(pass?34:n.op==="|"?36:35),y:b,on};
   }
-  const out=place(root), color=out.on?green:"#526980";
+  const out=place(root), color=out.on?green:"#42413f";
   nodes+='<path stroke="'+color+'" stroke-width="3" d="M'+out.x+' '+out.y+' H'+(trigX-52)+'"/>'+
     '<rect x="'+(trigX-52)+'" y="'+(out.y-18)+'" width="104" height="36" rx="7" fill="'+color+'"/>'+
     text(trigX,out.y+5,"TRIG = "+Number(out.on),14,"white");
@@ -173,20 +173,20 @@ function diagram(model, expr, interactive=false) {
   for (const group of unused) {
     y+=30;
     const p=place(group);
-    nodes+=text(p.x+15,p.y+5,tr("未接続","Unused"),13,"#ab481e","start");
+    nodes+=text(p.x+15,p.y+5,tr("未接続","Unused"),13,"#963d21","start");
   }
   const hint=tr("FEM ID をドット区切りの10進数で表示","Show FEM IDs in dotted decimal");
   const control=interactive ? `<g id="dec" transform="translate(-88 0)" role="switch" tabindex="0" aria-checked="${decimal}" aria-label="${hint}" style="cursor:pointer">
     <title>${hint}</title>
     <rect x="154" y="6" width="91" height="34" fill="transparent"/>
-    <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#74869a"}"/>
+    <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#615d55"}"/>
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
   const title=text(16,29,"Input",14,ink,"start")+control+text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13)+
     text(x(2)+86,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
   const w=Math.max(width,x(2)+160+expr.length*9);
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+Math.max(y,bottom)+'" font-family="Noto Serif,Noto Serif JP,serif" font-weight="600">'+
-    title+'<path stroke="#d3dfe8" d="M14 45 H'+(w-14)+'"/>'+wires+nodes+'</svg>';
+    title+'<path stroke="#cabb9f" d="M14 45 H'+(w-14)+'"/>'+wires+nodes+'</svg>';
   return {svg,w,on:out.on};
 }
 const examples=[

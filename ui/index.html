@@ -11,8 +11,8 @@
 @font-face{font-family:"Noto Serif";src:url("circuit-fonts/noto-serif.woff2");font-weight:100 900}
 @font-face{font-family:"Hiragino Sans W6";src:local("HiraginoSans-W6");font-weight:800}
 *{box-sizing:border-box}
-body{margin:0;color:#192f46;background:#f3f6f9;font:14px/1.65 Shuei,sans-serif}
-nav{background:#142f48;color:white;display:flex;justify-content:space-between;padding:13px 4%;font-weight:600}
+body{margin:0;color:#2e2d2c;background:#ffeccc;font:14px/1.65 Shuei,sans-serif}
+nav{background:#42413f;color:white;display:flex;justify-content:space-between;padding:13px 4%;font-weight:600}
 nav a{color:white;text-decoration:none}
 main{max-width:1560px;margin:auto;padding:20px 3%}
 h2,label,th,.legend strong:first-child{font-family:"Noto Serif","Hiragino Sans W6","Hiragino Sans","Hiragino Kaku Gothic ProN",Shuei,sans-serif;font-weight:800}
@@ -21,33 +21,33 @@ h1{font-family:"Noto Serif","Hiragino Sans","Hiragino Kaku Gothic ProN",Shuei,sa
 .legend{font-size:17px;gap:16px;font-weight:600}
 .legend span{font-size:20px;line-height:1;vertical-align:middle}
 .push{margin-left:auto}
-section{border:1px solid #d3dfe8;background:white;border-radius:13px;padding:16px 20px;margin-top:16px}
-button,select{background:white;color:#21496c;border:1px solid #c4d3df;border-radius:7px;font:inherit;font-size:13px;padding:6px 12px;cursor:pointer}
-button:hover,select:hover{border-color:#117968;background:#eefaf6}
-.primary{background:#164d73;color:white}
-.primary:hover{background:#14645d}
+section{border:1px solid #cabb9f;background:#fff9f2;border-radius:13px;padding:16px 20px;margin-top:16px}
+button,select{background:white;color:#2e2d2c;border:1px solid #cabb9f;border-radius:7px;font:inherit;font-size:13px;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#17593e;background:#d4f1df}
+.primary{background:#72cf9d;color:#2e2d2c}
+.primary:hover{background:#6cc495}
 label{font-size:17px;display:block}
 h2{margin:0;font-size:20px}
 .inputs-header{grid-column:1/-1;gap:14px;align-items:baseline;margin-bottom:-8px}
 .inputs{display:grid;grid-template-columns:3fr 2fr;gap:18px}
 textarea,input,code,#formula{font:14px/1.6 Shuei,sans-serif}
-textarea,input{color:#142f48;background:#f8fafc;border:1px solid #cddae5;border-radius:7px;padding:8px 11px;width:100%;margin-top:6px}
+textarea,input{color:#42413f;background:#fff9f2;border:1px solid #cabb9f;border-radius:7px;padding:8px 11px;width:100%;margin-top:6px}
 textarea{resize:vertical;display:block}
-p{margin:7px 0;color:#526980;font-size:13px}
-#formula{font-weight:bold;overflow-wrap:anywhere;color:#15486b}
+p{margin:7px 0;color:#42413f;font-size:13px}
+#formula{font-weight:bold;overflow-wrap:anywhere;color:#2e2d2c}
 table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
-th,td{border:1px solid #d3dfe8;text-align:center;padding:3px 6px}
-th{background:#f3f6f9}
+th,td{border:1px solid #cabb9f;text-align:center;padding:3px 6px}
+th{background:#ffeccc}
 #formula{flex:1 1 220px}
-#message{color:#ae4226;font-weight:600}
-#canvas{margin:14px 0;background:#fff;border-block:1px solid #e4ebf1}
+#message{color:#963d21;font-weight:600}
+#canvas{margin:14px 0;background:#fff9f2;border-block:1px solid #eddcbd}
 svg{display:block;width:100%;max-width:1120px;margin:auto}
-small{font-family:Shuei,"A P-OTF Shuei MaruGo StdN","Hiragino Maru Gothic ProN",sans-serif;font-weight:400;font-size:12px;color:#526980}
+small{font-family:Shuei,"A P-OTF Shuei MaruGo StdN","Hiragino Maru Gothic ProN",sans-serif;font-weight:400;font-size:12px;color:#42413f}
 option{font-family:Shuei,sans-serif}
 nav{align-items:center;gap:16px;flex-wrap:wrap}
 nav a:nth-child(2){margin-left:auto}
-#language{background:white;border-color:#a5bbcc;color:#15486b;min-width:88px}
-#language:hover{background:#285271;color:white}
+#language{background:white;border-color:#837967;color:#2e2d2c;min-width:88px}
+#language:hover{background:#42413f;color:white}
 select{max-width:100%}
 @media(max-width:600px){nav a:nth-child(2){order:3;width:100%;margin:0}nav{gap:6px}}
 @media(max-width:780px){.inputs{grid-template-columns:1fr}.push{margin-left:0}section{padding:12px}nav{font-size:12px}}
@@ -98,8 +98,8 @@ select{max-width:100%}
 <button class="push" id="clear" data-en="All OFF">全 OFF</button><button id="all" data-en="All ON">全 ON</button></div>
 <div id="canvas"></div>
 <div class="bar legend"><strong data-en="Input signals:">入力信号:</strong>
-<strong style="color:#007969"><span>●</span> high</strong>
-<strong style="color:#66798e"><span>○</span> low</strong></div>
+<strong style="color:#17593e"><span>●</span> high</strong>
+<strong style="color:#615d55"><span>○</span> low</strong></div>
 <p data-en="Every input in a subgroup must be active (AND). Any active input in a group is enough (OR).">同じサブグループは全入力が必要（AND）。同じグループ内ではいずれかの入力が成立すれば通過（OR）。</p>
 </section>
 </div></div>

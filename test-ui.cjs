@@ -83,7 +83,7 @@ await p.fill('#expr','0');
 assert(await p.isVisible('#canvas svg'));
 assert.equal(await p.innerText('#formula'),'OUT = A');
 const color=()=>p.locator('#language').evaluate(el=>getComputedStyle(el).color);
-assert.equal(await color(),'rgb(21, 72, 107)');
+assert.equal(await color(),'rgb(46, 45, 44)');
 await p.hover('#language');
 assert.equal(await color(),'rgb(255, 255, 255)');
 await p.click('#language');
