@@ -16,6 +16,11 @@ const messages={
   "通信処理失敗":"Communication failed"
 };
 const translate=value=>tr(value,messages[value]??value);
+let dbNotice=()=>"";
+function dbStatus(ja,en){
+  dbNotice=typeof ja==="function"?ja:()=>tr(ja,en);
+  $("dbState").textContent=dbNotice();
+}
 let notice=()=>"";
 function status(ja,en){
   notice=typeof ja==="function"?ja:()=>tr(ja,en);
@@ -25,7 +30,7 @@ function sync(){
   $("pull").disabled=busy||!window.__TAURI__;
   const local=read();
   $("send").disabled=busy||!db||equal(local,db)||$("result").hidden;
-  $("target").textContent=translate(destination)+(db?tr("　取得 "," · Retrieved ")+time:"");
+  $("target").textContent=destination==="オフライン"?"":translate(destination)+(db?tr("　取得 "," · Retrieved ")+time:"");
   $("remote").textContent=db?show(db):tr("未取得","Not loaded");
 }
 function apply([s,e]){
@@ -80,6 +85,7 @@ function localize(){
   $("name").placeholder=tr("保存名","Preset name");
   $("name").setAttribute("aria-label",$("name").placeholder);
   $("state").textContent=notice();
+  $("dbState").textContent=dbNotice();
   sync();
 }
 $("language").addEventListener("click",localize);
@@ -134,15 +140,15 @@ async function request(mode){
   const change=mode==="push"?[db,local]:null;
   busy=true;
   sync();
-  status("Redis と通信中…","Contacting Redis…");
+  dbStatus("Redis と通信中…","Contacting Redis…");
   try{
     db=await window.__TAURI__.core.invoke("parameters",{change});
     time=new Date().toLocaleTimeString();
     if(mode==="load"&&equal(read(),local)&&!db[1].match(/[\r\n]/))apply(db);
     const result=change?(equal(db,local)?["Push 完了・読み戻し一致","Push verified"]:["Push 後の値が異なります","Readback differs after push"]):
       mode==="load"&&equal(read(),db)?["DB から取得しました","Loaded from DB"]:["DB 表示のみ更新しました","DB view refreshed"];
-    status(...result.map(text=>time+"  "+text));
-  }catch(err){db=null;status(()=>translate(String(err)));}
+    dbStatus(...result.map(text=>time+"  "+text));
+  }catch(err){db=null;dbStatus(()=>translate(String(err)));}
   finally{busy=false;sync();}
 }
 $("pull").onclick=()=>request("load");
@@ -150,14 +156,14 @@ $("send").onclick=()=>request("push");
 busy=!!window.__TAURI__;
 localize();
 if(window.__TAURI__){
-  status("接続先を確認中…","Checking destination…");
+  dbStatus("接続先を確認中…","Checking destination…");
   window.__TAURI__.core.invoke("destination").then(value=>{
     destination=value;
     busy=false;
     request("refresh");
-  }).catch(err=>{busy=false;sync();status(()=>translate(String(err)));});
+  }).catch(err=>{busy=false;sync();dbStatus(()=>translate(String(err)));});
 }
 else {
-  status("ブラウザプレビュー　DB 操作はデスクトップ版で利用できます","Browser preview · DB controls require the desktop app");
+  dbStatus("ブラウザプレビュー　DB 操作はデスクトップ版で利用できます","Browser preview · DB controls require the desktop app");
 }
 })();

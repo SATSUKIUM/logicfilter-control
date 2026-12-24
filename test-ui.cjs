@@ -109,12 +109,12 @@ await p.evaluate(()=>{
 });
 await p.click('#pull');
 assert(await p.isDisabled('#pull'));
-assert.equal(await p.innerText('#state'),'Contacting Redis…');
+assert.equal(await p.innerText('#dbState'),'Contacting Redis…');
 await p.evaluate(()=>window.finishRead());
 await p.waitForFunction(()=>!document.querySelector('#pull').disabled);
-assert.match(await p.innerText('#state'),/Loaded from DB/);
+assert.match(await p.innerText('#dbState'),/Loaded from DB/);
 await p.click('#language');
-assert.match(await p.innerText('#state'),/DB から取得/);
+assert.match(await p.innerText('#dbState'),/DB から取得/);
 assert.equal(await p.innerText('#dbHeading'),'データベース');
 await p.fill('#expr','(');
 assert(await p.isDisabled('#send'));
@@ -140,6 +140,15 @@ for(let width of [1230,390]){
  await p.setViewportSize({width,height:900});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }
+await p.evaluate(()=>{
+  window.__TAURI__.core.invoke=async()=>{throw "LF_REDIS_URL 未設定（オフライン）"};
+});
+await p.click('#pull');
+await p.click('#loadPreset');
+assert.match(await p.innerText('#state'),/読み込みました/);
+assert.match(await p.innerText('#dbState'),/LF_REDIS_URL 未設定/);
+await p.click('#language');
+assert.match(await p.innerText('#dbState'),/offline/);
 console.log("UI PASS")
 }finally{await b.close()}
 })();
