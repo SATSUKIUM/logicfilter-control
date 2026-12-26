@@ -6,6 +6,24 @@ LogicFilterのインタラクティブなパラメータのチェックのため
 
 OSのWEBレンダラーを使うためにTauri 2(GUI)に依存しています。ui/index.html はブラウザ単体でプレビュー可能。
 
+## CLI で回路図を SVG に出力
+
+Node.js 22 以降で実行できます。npm install、Tauri、Redis は不要です。
+
+```sh
+./logicfilter-diagram '0 & (1 | !2)' -o circuit.svg
+
+./logicfilter-diagram --trigger-expression '0 & !1' \
+  --trigger-signals '(0-1 10 1 0) (0-1 10 2 -1) (1 10 3 0)' > channels.svg
+
+./logicfilter-diagram 'RPN 0 1 &' -o rpn.svg
+```
+
+式はシェルで解釈されないようシングルクォートで囲みます。
+式だけなら G0〜G31 を直接入力として扱い、信号を指定すると GUI と同じように各入力とグループを展開します。
+全入力は OFF です。`-o` を省略すると標準出力に SVG を書きます。
+入力エラーは標準エラーに出し、終了コード 1 を返します。テストは `node test-cli.cjs` で実行できます。
+
 ## 起動
 
 Rust と Tauri 2 の OS 別ビルド依存を用意する。Linux では WebKitGTK 4.1 が必要。

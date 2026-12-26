@@ -14,8 +14,8 @@ function number(s) {
 }
 function compile(raw, expression) {
   const rows = [], groups = new Map(), used = new Set();
-  const entries = raw.match(/\([^()]*\)|[^\s]+/g) || [];
-  check(entries.length, tr("trigger-signals を入力してください。","Enter trigger-signals."));
+  const entries = raw?.match(/\([^()]*\)|[^\s]+/g) || [];
+  check(raw === undefined || entries.length, tr("trigger-signals を入力してください。","Enter trigger-signals."));
   for (const entry of entries) {
     const fields = entry.slice(1,-1).trim().split(/\s+/);
     check(entry.startsWith("(") && entry.endsWith(")") && fields.length === 4,
@@ -39,6 +39,10 @@ function compile(raw, expression) {
   const gate = (op, children, label="", depth=1+Math.max(...children.map(c=>c.depth))) =>
     ({op, children, label, depth});
   function group(g) {
+    if (raw === undefined) {
+      check(g < 32, tr("グループ番号は 0〜31 です。","Group IDs must be 0–31."));
+      return {key:"G"+g, label:"G"+g, entry:"", decimal:"", depth:0};
+    }
     check(groups.has(g), "G"+g+tr(" に対応する入力がありません。"," has no inputs."));
     used.add(g);
     const branches = Array.from(groups.get(g), ([s, inputs]) =>
@@ -182,7 +186,7 @@ function diagram(model, expr, interactive=false) {
     <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#606566"}"/>
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
-  const title=text(16,29,"Input",14,ink,"start")+control+text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13)+
+  const title=text(16,29,"Input",14,ink,"start")+control+(rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "")+
     text(x(2)+86,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
   const w=Math.max(width,x(2)+160+expr.length*9);
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+Math.max(y,bottom)+'" font-family="Noto Serif,Noto Serif JP,serif" font-weight="600">'+
@@ -246,6 +250,12 @@ function toggle(event) {
   render();
   if(event.type==="keydown") $("canvas").querySelector('[data-input="'+input+'"]').focus();
 }
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {compile, diagram};
+} else {
+  initBrowser();
+}
+function initBrowser() {
 $("canvas").onclick=toggle;
 $("canvas").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle(e);}};
 $("clear").onclick=()=>{active.clear();render();};
@@ -275,3 +285,4 @@ $("save").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 preset();
+}
