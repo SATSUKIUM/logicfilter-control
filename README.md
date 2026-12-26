@@ -9,6 +9,10 @@ OSのWEBレンダラーを使うためにTauri 2(GUI)に依存しています。
 ## CLI で回路図を SVG に出力
 
 Node.js 22 以降で実行できます。npm install、Tauri、Redis は不要です。
+リポジトリのルートで `node --version` を確認し、`./logicfilter-diagram --help` で使い方を表示できます。
+`node` が PATH にない場合は、`/path/to/node ./logicfilter-diagram --help` のように Node.js の実行ファイルを直接指定してください。
+
+### 使用例
 
 ```sh
 ./logicfilter-diagram '0 & (1 | !2)' -o circuit.svg
@@ -18,6 +22,19 @@ Node.js 22 以降で実行できます。npm install、Tauri、Redis は不要�
 
 ./logicfilter-diagram 'RPN 0 1 &' -o rpn.svg
 ```
+
+最初の例は G0 が ON で、かつ「G1 が ON または G2 が OFF」のときに TRIG が ON になる回路です。
+
+![0 & (1 | !2) の回路図](docs/images/trigger-circuit.svg)
+
+### オプション
+
+| 引数 | 内容 |
+| --- | --- |
+| `-e`, `--trigger-expression` | 式を位置引数の代わりに指定。AND は `&`、OR は `\|`、NOT は `!`。逆ポーランド記法では先頭に `RPN` を付けます。 |
+| `-s`, `--trigger-signals` | `(グループ番号[-サブグループ番号] FEM_ID チャンネル オフセット)` を入力ごとに並べて指定します。 |
+| `-o`, `--output` | SVG の保存先を指定します。`-` で標準出力に書き出します。 |
+| `-h`, `--help` | 使い方を表示します。 |
 
 式はシェルで解釈されないようシングルクォートで囲みます。
 式だけなら G0〜G31 を直接入力として扱い、信号を指定すると GUI と同じように各入力とグループを展開します。
