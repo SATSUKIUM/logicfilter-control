@@ -75,7 +75,7 @@ const checkFronts=async expected=>{
   assert.deepEqual(inside,expected);
 };
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
-await checkFronts([["AND","AND","Fire[0]","Fire[1]","G0-0","G0-1"]]);
+await checkFronts([["AND","AND","G0-0","G0-1"]]);
 assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
 assert.match(await p.textContent(".lut-front"),/Input 0x03.*Fire 0x00000001/);
 assert.deepEqual(await p.locator('.slot').allTextContents(),["bit 0","bit 1","bit 2","bit 3"]);
@@ -108,14 +108,14 @@ await checkFronts([]);
 assert.equal(await p.locator("[data-direct]").count(),5);
 await p.selectOption('#example',{index:2});
 await p.check('#per32');
-await checkFronts([["AND","Fire[0]","G0-0"]]);
+await checkFronts([["AND","G0-0"]]);
 assert.deepEqual(await signalNames(0),["G0-0","C"]);
 await p.fill('#signals','(0-0 1 0 0) (0-0 1 1 0) (0-1 1 2 0) (0-1 1 3 0) (1 1 4 0) (2 1 5 0)');
-await checkFronts([["AND","AND","Fire[0]","Fire[1]","G0-0","G0-1"]]);
+await checkFronts([["AND","AND","G0-0","G0-1"]]);
 assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
 await p.selectOption('#example',{index:5});
 assert(await p.isChecked('#per32'));
-await checkFronts([["AND","AND","Fire[0]","Fire[1]","G0-0","G0-1"]]);
+await checkFronts([["AND","AND","G0-0","G0-1"]]);
 assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
 assert.equal(await p.locator('.lut-parent').count(),1);
 const sources=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-subtr]').evaluateAll(nodes=>nodes.map(n=>n.dataset.subtr));
@@ -158,7 +158,7 @@ await checkTruth(5,mask=>!!(mask&16),(a,b)=>a&&!b);
 // Example 7 duplicates ch 4 in both banks. One click changes both inputs.
 await p.selectOption('#example',{index:6});
 assert(await p.isChecked('#per32'));
-await checkFronts([["AND","Fire[0]","G0-0"],["AND","Fire[0]","G0-1"]]);
+await checkFronts([["AND","G0-0"],["AND","G0-1"]]);
 assert.deepEqual(await sources(0),["0","1"]);
 assert.deepEqual(await sources(1),[]);
 assert.equal(await p.locator('.tr-bit[data-bit="1"] [data-direct]').count(),1);
@@ -182,7 +182,7 @@ assert.match(await p.textContent('#canvas'),/TR = 0x80000000.*Fire 0x00000001.*T
 await p.selectOption('#example',{index:4});
 await p.check('#per32');
 assert(await p.isEnabled('#save'));
-await checkFronts(Array.from({length:5},(_,i)=>["AND","Fire[0]","G"+i+"-0"]));
+await checkFronts(Array.from({length:5},(_,i)=>["AND","G"+i+"-0"]));
 for (const title of await p.locator('.lut-front').allTextContents())
   assert.match(title,/8\/8 inputs.*Input 0xFF.*Fire 0x00000001/);
 assert.match(await p.textContent('#canvas'),/TR = 0x0000001F.*TRIG = 1/);

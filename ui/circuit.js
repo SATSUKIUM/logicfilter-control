@@ -345,7 +345,6 @@ function diagram(model, expr, interactive=false, per32=false) {
       outputs.forEach(({label,term},fire)=>{
         const pos=place(term);
         const on=!!(fired & (1<<fire));
-        nodes+=text(left+283,pos.y-8,"Fire["+fire+"]",12,on?green:"#126a79");
         nets.get(label).sources.push({...pos,on,bank,fire,source:term.label});
       });
       const title="Front LUT · SubTR "+bank+" · "+slots.size+"/8 inputs · 256 × 32 bit";
