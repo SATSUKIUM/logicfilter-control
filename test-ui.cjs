@@ -170,6 +170,23 @@ await p.click('#all');
 assert.match(await p.textContent('#canvas'),/TR = 0x80000000.*Fire 0x00000001.*TRIG = 1/);
 await p.selectOption('#example',{index:4});
 await p.check('#per32');
+assert(await p.isEnabled('#save'));
+await checkFronts(Array.from({length:5},(_,i)=>["AND","Fire[0]","G"+i+"-0"]));
+for (const title of await p.locator('.lut-front').allTextContents())
+  assert.match(title,/8\/8 inputs.*Input 0xFF.*Fire 0x00000001/);
+assert.match(await p.textContent('#canvas'),/TR = 0x0000001F.*TRIG = 1/);
+// Dropping any one of the 40 physical inputs must break the coincidence.
+const keys=await p.locator('#canvas [data-key]').evaluateAll(es=>es.map(e=>e.dataset.key));
+assert.deepEqual(keys,Array.from({length:40},(_,i)=>[0xc0a80101+Math.floor(i/20),i%20,0].join("/")));
+for (const key of keys) {
+  const input=p.locator('[data-key="'+key+'"]');
+  await input.dispatchEvent('click');
+  assert.match(await p.textContent('#canvas'),/TRIG = 0/,key);
+  await input.dispatchEvent('click');
+  assert.match(await p.textContent('#canvas'),/TRIG = 1/,key);
+}
+// Retain the overflow check on an explicitly invalid nine-input AND.
+await p.fill('#signals',await p.inputValue('#signals')+'\n(0-0 0xc0a80101 20 0)');
 assert.match(await p.innerText('#message'),/8入力/);
 assert(await p.isDisabled('#save'));
 await p.uncheck('#per32');

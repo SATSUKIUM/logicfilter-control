@@ -414,7 +414,8 @@ const examples=[
   ["0 1 2 2 3","(0 & 1) | (2 & 3)",[2,4]],
   ["0-0 0-0 0 1 1 2","(0 & 1) | (2 & 1)",[0,1,3]],
   ["0 1 2","0 & 1 & !2",[0,1]],
-  ["","0 & 1",Array.from({length:40},(_,i)=>i)],
+  // Separate parents keep all 40 signals mandatory when each AND fits one LUT.
+  ["","0 & 1 & 2 & 3 & 4",Array.from({length:40},(_,i)=>i)],
   ["0-0 0-0 0-1 0-1 1","0 & !1",[0,1]],
   ["0-0 0-0 0-0 0-0 0-0 0-1 0-1 0-1 0-1 0-1 1","0 & !1",[0,1,2,3,4]]
 ];
@@ -423,7 +424,7 @@ function preset() {
   const i=$("example").selectedIndex;
   const [ids,expr,on]=examples[i];
   $("per32").checked=i===5 || i===6;
-  const lines = (i===4?Array.from({length:40},(_,j)=>Math.floor(j/20)+"-0"):ids.split(" ")).map((id,j)=>{
+  const lines = (i===4?Array.from({length:40},(_,j)=>Math.floor(j/8)+"-0"):ids.split(" ")).map((id,j)=>{
     if (i===5) return "("+id+" 1 "+[0,1,8,9,10][j]+" 0)";
     if (i===6) return "("+id+" 1 "+(j<5?j:j-1)+" 0)";
     const [f,ch,shift]=i===4?[Math.floor(j/20),j%20,0]:i===2?
