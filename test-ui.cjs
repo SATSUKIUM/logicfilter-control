@@ -61,11 +61,20 @@ for(const i of [1,2,3,4,5,0]){
   }));
 }
 await p.check('#per32');
-assert.match(await p.textContent('#canvas'),/仮配置/);
+assert.match(await p.textContent('#canvas'),/Example layout/);
 await p.selectOption('#example',{index:5});
 assert(await p.isChecked('#per32'));
 assert.equal(await p.locator('.lut-front').count(),2);
 assert.equal(await p.locator('.lut-parent').count(),1);
+const sources=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-subtr]').evaluateAll(nodes=>nodes.map(n=>n.dataset.subtr));
+assert.deepEqual(await sources(0),["0","1"]);
+assert.deepEqual(await sources(1),["1"]);
+const diagram=await p.textContent("#canvas");
+assert.match(diagram,/Front LUT/);
+assert.match(diagram,/Parent LUT/);
+await p.click("#language");
+assert.equal(await p.textContent("#canvas"),diagram);
+await p.click("#language");
 const panelWidth=async()=>(await p.locator('#canvas svg').boundingBox()).width;
 const normalWidth=await panelWidth();
 await p.check('#wide');
@@ -86,12 +95,14 @@ const outputs=await p.evaluate(()=>{
     document.getElementById("clear").click();
     for(let i=0;i<5;i++) if(mask & (1<<i))
       document.querySelector('[data-input="'+i+'"]').dispatchEvent(new MouseEvent("click",{bubbles:true}));
-    return document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1];
+    const bits=Array.from(document.querySelectorAll(".tr-bit"),n=>n.dataset.value);
+    return [...bits,document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
   });
 });
 for(const [mask,value] of outputs.entries()){
   const g0=(mask&3)===3 || (mask&12)===12;
-  assert.equal(value,g0 && !(mask&16) ? "1" : "0","Per32 inputs "+mask);
+  const g1=!!(mask&16);
+  assert.deepEqual(value,[g0,g1,g0&&!g1].map(v=>v?"1":"0"),"Per32 inputs "+mask);
 }
 await p.selectOption('#example',{index:4});
 await p.check('#per32');

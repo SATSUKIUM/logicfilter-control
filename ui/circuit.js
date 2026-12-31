@@ -179,7 +179,7 @@ function per32Plan({root, rows, unused}) {
     if (!local.has(group.label)) local.set(group.label,{...group,children:[]});
     local.get(group.label).children.push(term);
   }
-  return {span,fixed,banks:banks.filter(b=>b.groups.size),pins:ids.length};
+  return {span,fixed,banks:banks.filter(b=>b.groups.size),pins:ids.map(id=>"G"+id)};
 }
 const active = new Set();
 let decimal = false;
@@ -190,8 +190,16 @@ function diagram(model, expr, interactive=false, per32=false) {
   const left = Math.max(278,...rows.map(r=>Math.max(r.entry.length,r.decimal.length)*8.5+80));
   const plan=per32 ? per32Plan(model) : null;
   const split=!!plan?.banks.length;
-  const high=new Set();
-  const trX=left+390, pinX=trX+174;
+  // Each group has one TR bit, even when the parent expression reads it twice.
+  const nets=new Map(), pitch=76;
+  if (split) {
+    for (const label of [...plan.pins,...unused.map(g=>g.label)]) {
+      if (!nets.has(label)) nets.set(label,{sources:[],pins:[]});
+    }
+    plan.pins.forEach((label,i)=>nets.get(label).pins.push(i));
+  }
+  const forks=[...nets.values()].filter(net=>net.pins.length>1).length;
+  const trX=left+494, pinX=trX+178+forks*12;
   const x=d=>split && d>2 ? pinX+138*(d-2) : left+138*d;
   const parentRight=split ? Math.max(x(root.depth)+61,pinX+112) : x(root.depth)+60;
   const trigX=plan ? parentRight+152 : x(root.depth)+165;
@@ -201,14 +209,15 @@ function diagram(model, expr, interactive=false, per32=false) {
   let inParent=false, frames="", diagramBottom=0;
   const text=(a,b,t,size=13,color=ink,anchor="middle") =>
     '<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" font-size="'+size+'" fill="'+color+'">'+t+'</text>';
+  const gateHeight=count=>Math.max(22,(count-1)*6);
+  const inputOffset=(i,count,h)=>count===1?0:(i/(count-1)-.5)*h*1.45;
   function place(n) {
     if (inParent && n.label) {
-      const on=high.has(n.label), color=on?green:ink;
-      wires+='<path d="M'+(trX+80)+' '+y+' H'+pinX+'" stroke="'+(on?green:"#b8bdbd")+'" stroke-width="'+(on?2.8:1.7)+'"/>';
+      const {on}=nets.get(n.label), color=on?green:ink;
       nodes+='<rect x="'+(pinX-30)+'" y="'+(y-14)+'" width="60" height="28" rx="14" stroke="'+color+
         '" stroke-width="2" fill="'+(on?"#72cf9d":"#fff")+'"/>'+text(pinX,y+5,n.label,14,color);
-      y+=49;
-      return {x:pinX+30,y:y-49,on};
+      y+=pitch;
+      return {x:pinX+30,y:y-pitch,on};
     }
     if (n.key) {
       const on=active.has(n.key), color=on?green:"#606566";
@@ -222,13 +231,17 @@ function diagram(model, expr, interactive=false, per32=false) {
     const inputs=n.children.map(place);
     const a=x(n.depth), b=(inputs[0].y+inputs.at(-1).y)/2;
     const on=n.op==="!"?!inputs[0].on:n.op==="&"?inputs.every(c=>c.on):inputs.some(c=>c.on);
-    const color=on?green:ink, pass=inputs.length===1 && n.op!=="!";
-    const h=Math.max(22, (inputs.length-1)*6);
+    const pass=inputs.length===1 && n.op!=="!";
+    const h=gateHeight(inputs.length);
     inputs.forEach((p,i)=>{
-      const dy=inputs.length===1?0:(i/(inputs.length-1)-.5)*h*1.45;
+      const dy=inputOffset(i,inputs.length,h);
       const bend=a-82+Math.abs(dy)*46/h;
       wires+='<path d="M'+p.x+' '+p.y+' H'+bend+' V'+(b+dy)+' H'+(a-20)+'" stroke="'+(p.on?green:"#b8bdbd")+'" stroke-width="'+(p.on?2.8:1.7)+'" fill="none"/>';
     });
+    return gate(n,a,b,h,pass,on);
+  }
+  function gate(n,a,b,h,pass,on) {
+    const color=on?green:ink;
     const shape=n.op==="&" ? 'M-34 -'+h+' H0 C46 -'+h+' 46 '+h+' 0 '+h+' H-34 Z':
       n.op==="|" ? 'M-36 -'+h+' Q13 -'+h+' 36 0 Q13 '+h+' -36 '+h+' Q-15 0 -36 -'+h+' Z':
       'M-34 -23 L25 0 L-34 23 Z M35 0 A5 5 0 1 1 25 0 A5 5 0 1 1 35 0';
@@ -237,6 +250,45 @@ function diagram(model, expr, interactive=false, per32=false) {
       text(a+(n.op==="!"?-14:0),b+5,pass?n.label:({"&":"AND","|":"OR","!":"NOT"})[n.op],n.op==="!"?11:14,color);
     if(!pass && n.label) nodes+=text(a,b-h-7,n.label,12,ink);
     return {x:a+(pass?34:n.op==="|"?36:35),y:b,on};
+  }
+  function drawTR(firstY) {
+    const wire=(d,high)=>'<path d="'+d+'" fill="none" stroke="'+(high?green:"#969f9f")+'" stroke-width="'+(high?2.8:1.7)+'"/>';
+    let fork=0, spare=plan.pins.length;
+    for (const [label,net] of nets) {
+      const {sources,pins}=net;
+      const bit=label.slice(1);
+      const cy=firstY+(pins.length ? pins[0] : spare++)*pitch;
+      const on=sources.some(p=>p.on);
+      net.on=on;
+      const h=gateHeight(sources.length);
+      const merge=sources.length>1;
+      // Route each SubTR contribution to its own gate input. The white
+      // clearance at crossings distinguishes them from junction dots.
+      wires+='<g class="tr-bit" data-bit="'+bit+'" data-value="'+Number(on)+'">';
+      sources.forEach((p,i)=>{
+        const end=cy+inputOffset(i,sources.length,h);
+        const start=x(2)+76;
+        const curve='M'+start+' '+p.y+' C'+(start+62)+' '+p.y+' '+(trX-108)+' '+end+' '+(trX-50)+' '+end;
+        wires+='<g data-subtr="'+p.bank+'">'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
+          '<path d="'+curve+'" fill="none" stroke="white" stroke-width="6"/>'+
+          wire(curve+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
+      });
+      if (merge) gate({op:"|"},trX,cy,h,false,on);
+      nodes+=text(trX+74,cy-9,'TR['+bit+']',14,on?green:ink);
+      wires+=wire('M'+(trX+36)+' '+cy+' H'+(pins.length?pinX-30:pinX-58),on);
+      if (!pins.length) nodes+=text(pinX-46,cy+5,"Unused",13,"#963d21","start");
+      if (pins.length>1) {
+        const branch=trX+110+12*fork++;
+        const last=firstY+pins.at(-1)*pitch;
+        wires+=wire('M'+branch+' '+cy+' V'+last,on);
+        for (const i of pins) {
+          const row=firstY+i*pitch;
+          if (row!==cy) wires+=wire('M'+branch+' '+row+' H'+(pinX-30),on);
+          if (row!==last) nodes+='<circle cx="'+branch+'" cy="'+row+'" r="4" fill="'+(on?green:"#969f9f")+'"/>';
+        }
+      }
+      wires+='</g>';
+    }
   }
   function frame(kind,a,b,right,bottom,label) {
     const front=kind==="front", color=front?"#126a79":"#6846a0";
@@ -250,29 +302,26 @@ function diagram(model, expr, interactive=false, per32=false) {
     for (const {i,groups} of plan.banks) {
       const start=y-62;
       for (const group of groups.values()) {
-        const p=place(group);
-        if (p.on) high.add(group.label);
-        wires+='<path d="M'+p.x+' '+p.y+' H'+trX+'" stroke="'+(p.on?green:"#b8bdbd")+'" stroke-width="'+(p.on?2.8:1.7)+'"/>';
+        nets.get(group.label).sources.push({...place(group),bank:i});
       }
       frame("front",left+16,start,x(2)+64,y-14,
-        tr("前段LUT","Front LUT")+" · SubTR "+i+(plan.fixed?" · ch "+(8*i)+"–"+(8*i+7):"")+" · 256 × 32 bit");
+        "Front LUT · SubTR "+i+(plan.fixed?" · ch "+(8*i)+"–"+(8*i+7):"")+" · 256 × 32 bit");
       y+=64;
     }
-    const base=Math.max(y-78,top+110+(plan.pins-1)*49);
-    const mid=(top+base)/2;
-    nodes+='<g class="tr-mask"><rect x="'+trX+'" y="'+top+'" width="80" height="'+(base-top)+
-      '" rx="9" stroke="#8c9894" fill="#eef2f0"/>'+
-      text(trX+40,mid-17,"TR",16)+text(trX+40,mid+5,"OR",14)+text(trX+40,mid+26,"32 bit",12)+'</g>';
-    y=mid-(plan.pins-1)*49/2+12;
+    const span=(plan.pins.length+unused.length-1)*pitch;
+    const base=Math.max(y-78,top+110+span);
+    y=(top+base-span)/2+12;
+    drawTR(y);
     diagramBottom=base+18;
   }
   const parentTop=y-62;
   inParent=split;
   const out=place(root), color=out.on?green:"#42413f";
   if (plan) {
-    const label=plan.span<=8 ? tr("親LUT","Parent LUT")+" · "+(2**plan.span)+" × 1 bit" :
-      tr("親LUT群 ＋ 結合","Parent LUTs + combine");
-    frame("parent",split?pinX-56:5,parentTop,parentRight,y-14,label);
+    const label=plan.span<=8 ? "Parent LUT · "+(2**plan.span)+" × 1 bit" :
+      "Parent LUTs + combine";
+    const lastPin=y-(split?pitch:49);
+    frame("parent",split?pinX-56:5,parentTop,parentRight,lastPin+35,label);
   }
   nodes+='<path stroke="'+color+'" stroke-width="3" d="M'+out.x+' '+out.y+' H'+(trigX-52)+'"/>'+
     '<rect x="'+(trigX-52)+'" y="'+(out.y-18)+'" width="104" height="36" rx="7" fill="'+color+'"/>'+
@@ -286,17 +335,17 @@ function diagram(model, expr, interactive=false, per32=false) {
   if (!plan) for (const group of unused) {
     y+=30;
     const p=place(group);
-    nodes+=text(p.x+15,p.y+5,tr("未接続","Unused"),13,"#963d21","start");
+    nodes+=text(p.x+15,p.y+5,"Unused",13,"#963d21","start");
   }
-  const hint=tr("FEM ID をドット区切りの10進数で表示","Show FEM IDs in dotted decimal");
+  const hint="Show FEM IDs in dotted decimal";
   const control=interactive ? `<g id="dec" transform="translate(-88 0)" role="switch" tabindex="0" aria-checked="${decimal}" aria-label="${hint}" style="cursor:pointer">
     <title>${hint}</title>
     <rect x="154" y="6" width="91" height="34" fill="transparent"/>
     <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#606566"}"/>
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
-  const topLabel=plan ? text(166,29,"Per32  ·  "+(!split?tr("親のみ","Parent only"):plan.fixed?"ch / 8":
-    tr("仮配置（FEM・ch・offset 別）","Example layout by FEM/ch/offset")),13,ink,"start") :
+  const topLabel=plan ? text(166,29,"Per32  ·  "+(!split?"Parent only":plan.fixed?"ch / 8":
+    "Example layout by FEM/ch/offset"),13,ink,"start") :
     rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";
   const title=text(16,29,"Input",14,ink,"start")+control+topLabel+
     text(x(2)+86,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");

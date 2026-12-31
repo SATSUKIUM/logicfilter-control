@@ -27,15 +27,25 @@ assert.doesNotMatch(full.stdout,/stroke-dasharray/);
 const per32=draw("0 & !1",signals);
 assert.equal(per32.match(/class="lut-front"/g).length,2);
 assert.equal(per32.match(/stroke-dasharray/g).length,3);
-for (const part of ["ch 0–7","ch 8–15","256 × 32 bit",'class="tr-mask"',"親LUT · 4 × 1 bit",">NOT<"]) {
+for (const part of ["ch 0–7","ch 8–15","256 × 32 bit","Front LUT","Parent LUT · 4 × 1 bit","TR[0]","TR[1]",">NOT<"]) {
   assert.ok(per32.includes(part),part);
 }
-assert.equal(draw("0 | 0",signals).match(/>AND</g).length,2);
-assert.match(draw("RPN 0 8 &"),/親LUT群/);
-assert.doesNotMatch(draw("0"),/lut-front|tr-mask/);
+assert.doesNotMatch(per32,/tr-mask|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+assert.equal(per32.match(/>OR</g).length,1);
+const repeated=draw("0 | 0",signals);
+assert.equal(repeated.match(/>AND</g).length,2);
+assert.equal(repeated.match(/TR\[0\]/g).length,1);
+assert.match(repeated,/>Unused</);
+assert.doesNotMatch(draw("0","(0 1 7 0)"),/>OR</);
+const five=draw("31","(31 1 0 0) (31 1 8 0) (31 1 16 0) (31 1 24 0) (31 1 32 0)");
+assert.equal(five.match(/data-subtr=/g).length,5);
+assert.equal(five.match(/>OR</g).length,1);
+assert.match(five,/TR\[31\]/);
+assert.match(draw("RPN 0 8 &"),/Parent LUTs/);
+assert.doesNotMatch(draw("0"),/lut-front|tr-bit/);
 assert.match(draw("31","(31 1 39 0)"),/SubTR 4/);
-assert.match(draw("0","(0-1 1 0 0) (0-1 2 0 0)"),/仮配置/);
-assert.match(draw("0","(0-1 1 0 0) (0-1 1 0 -2)"),/仮配置/);
+assert.match(draw("0","(0-1 1 0 0) (0-1 2 0 0)"),/Example layout/);
+assert.match(draw("0","(0-1 1 0 0) (0-1 1 0 -2)"),/Example layout/);
 for (const raw of ["(0-1 1 7 0) (0-1 1 8 0)",
   Array.from({length:9},(_,i)=>"(0-1 1 "+i+" 0)").join(" ")]) {
   const result=run("--per32","0","-s",raw);
