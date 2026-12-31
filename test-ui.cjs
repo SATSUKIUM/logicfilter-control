@@ -357,10 +357,22 @@ assert.equal(await p.evaluate(()=>window.pushes),1);
 await p.reload();
 assert.equal(await p.locator('#names option').count(),defaults+1);
 assert.equal(await p.evaluate(()=>localStorage.getItem('logicfilter:English test')),null);
-for(let width of [1230,390]){
+await p.check('#per32');
+for(const width of [1230,900,390,320]){
  await p.setViewportSize({width,height:900});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert(await p.locator('#registerBits').evaluate(grid=>{
+   const cells=[...grid.querySelectorAll('b')];
+   const boxes=cells.map(cell=>cell.getBoundingClientRect());
+   return cells.length===32 && cells.every((cell,i)=>{
+     const box=boxes[i],label=cell.previousElementSibling.getBoundingClientRect();
+     return box.top===boxes[0].top && (!i || box.left===boxes[i-1].right) &&
+       getComputedStyle(cell).borderRadius==="0px" && label.bottom<=box.top &&
+       /^[01]$/.test(cell.textContent) && box.left>=0 && box.right<=innerWidth;
+   });
+ }));
 }
+await p.uncheck("#per32");
 await p.evaluate(()=>{
   window.__TAURI__.core.invoke=async()=>{throw "LF_REDIS_URL 未設定（オフライン）"};
 });
