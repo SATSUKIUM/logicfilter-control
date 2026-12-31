@@ -27,10 +27,10 @@ assert.doesNotMatch(full.stdout,/stroke-dasharray/);
 const per32=draw("0 & !1",signals);
 assert.equal(per32.match(/class="lut-front"/g).length,1);
 assert.equal(per32.match(/stroke-dasharray/g).length,2);
-for (const part of ["SubTR 0","4/8 inputs","256 × 32 bit","Front LUT","Parent LUT · 4 × 1 bit",">G0<",">G1<",">NOT<","Indexed Mark","Finish","Fire 0x00000000",">G0-0<",">G0-1<"]) {
+for (const part of ["SubTR 0","4/8 inputs","Front LUT","Parent LUT · 4 × 1 bit",">G0<",">G1<",">NOT<",">G0-0<",">G0-1<"]) {
   assert.ok(per32.includes(part),part);
 }
-assert.doesNotMatch(per32,/Fire\[|TR\[|tr-mask|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+assert.doesNotMatch(per32,/Input 0x|Fire 0x|Per32|Indexed Mark|Finish|TR =|256 × 32 bit|Fire\[|TR\[|tr-mask|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
 assert.equal(per32.match(/>OR</g).length,1);
 const repeated=draw("0 | 0",signals);
 assert.equal(repeated.match(/>AND</g).length,2);

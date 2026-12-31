@@ -208,7 +208,6 @@ function diagram(model, expr, interactive=false, per32=false) {
   }
   const forks=[...nets.values()].filter(net=>net.pins.length>1).length;
   const frontWidth=plan?.blocks?.length ? 268 : 0;
-  const maskX=Math.max(330,left+frontWidth+14);
   // Depth 2 ends at the group wire. Only actual parent gates need columns.
   const parentStep=116;
   const gateSpan=split ? Math.max(0,root.depth-3)*parentStep : 0;
@@ -300,7 +299,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     const trX=start+Math.max(74,58+12*tracks.length)+(mergeGroups?40:0);
     const labelX=trX+(mergeGroups?54:12);
     const branchX=labelX+28;
-    const pinX=Math.max(branchX+16+forks*12,maskX+134);
+    const pinX=branchX+16+forks*12;
     const spacing=Math.min(22,(trX-60-start)/tracks.length);
     let fork=0;
     for (const [label,net] of nets) {
@@ -308,7 +307,6 @@ function diagram(model, expr, interactive=false, per32=false) {
       const bit=label.slice(1);
       const on=sources.some(p=>p.on);
       net.on=on;
-      if (on) trMask=(trMask | (1<<Number(bit)))>>>0;
       const h=gateHeight(sources.length);
       const merge=sources.length>1;
       // Merge all AND results and direct inputs for this parent. The white
@@ -341,15 +339,13 @@ function diagram(model, expr, interactive=false, per32=false) {
     }
     return pinX;
   }
-  function frame(kind,a,b,right,bottom,label,detail="") {
+  function frame(kind,a,b,right,bottom,label,attrs="") {
     const front=kind==="front", color=front?"#126a79":"#6846a0";
-    frames+='<g class="lut-'+kind+'"><rect x="'+a+'" y="'+b+'" width="'+(right-a)+'" height="'+(bottom-b)+
+    frames+='<g class="lut-'+kind+'"'+attrs+'><rect x="'+a+'" y="'+b+'" width="'+(right-a)+'" height="'+(bottom-b)+
       '" rx="12" fill="'+(front?"#f1fafb":"#f8f5fd")+'" stroke="'+color+
       '" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/>'+
-      (split && !front ? text((a+right)/2,b+23,label,14,color) : text(a+14,b+23,label,14,color,"start"))+detail+'</g>';
+      (split && !front ? text((a+right)/2,b+23,label,14,color) : text(a+14,b+23,label,14,color,"start"))+'</g>';
   }
-  const hex=(n,width)=>"0x"+n.toString(16).toUpperCase().padStart(width,"0");
-  let trMask=0;
   if (split) {
     const top=y-62;
     for (const {bank,slots,outputs,table} of plan.blocks) {
@@ -357,15 +353,14 @@ function diagram(model, expr, interactive=false, per32=false) {
       let input=0;
       for (const [key,slot] of slots) if (active.has(key)) input|=1<<slot;
       const fired=table[input];
-      y+=18;
       outputs.forEach(({label,term},fire)=>{
         const pos=place(term);
         const on=!!(fired & (1<<fire));
         nets.get(label).sources.push({...pos,on,bank,fire,source:term.label});
       });
       const title="Front LUT · SubTR "+bank+" · "+slots.size+"/8 inputs";
-      const detail=text(left+30,start+45,"Input "+hex(input,2)+"   →   Fire "+hex(fired,8),13,"#126a79","start");
-      frame("front",left+16,start,left+frontWidth,y-14,title,detail);
+      frame("front",left+16,start,left+frontWidth,y-14,title,
+        ' data-input-bits="'+input+'" data-fired="'+fired+'"');
       y+=64;
     }
     if (plan.direct.length && plan.blocks.length) y-=30;
@@ -418,19 +413,15 @@ function diagram(model, expr, interactive=false, per32=false) {
     <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#606566"}"/>
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
-  const topLabel=split ? text(166,29,"Per32  ·  Indexed Mark",13,ink,"start")+
-    (frontWidth ? text(left+(frontWidth+16)/2,29,"256 × 32 bit per front LUT",13,"#126a79") : "")+
-    text(maskX,29,"TR = "+hex(trMask,8),13,ink,"start")+
-    text(pinX+10,29,"Finish  ·  after all FEMs",13,"#6846a0","start") :
-    plan ? text(166,29,"Per32  ·  Parent only",13,ink,"start") :
-    rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";
-  const exprX=split ? pinX+198 : x(2)+86;
-  const title=text(16,29,"Input",14,ink,"start")+control+topLabel+
-    text(exprX,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
+  const topLabel=!plan && rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";
+  const exprX=plan ? 166 : x(2)+86;
   const w=Math.max(width,exprX+74+expr.length*9);
+  const title=text(16,29,"Input",14,ink,"start")+control+topLabel+
+    text(plan?w-16:exprX,29,formatExpression("OUT = "+expr,true)[0],13,ink,plan?"end":"start");
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+Math.max(y,bottom,diagramBottom)+'" font-family="Noto Serif,Noto Serif JP,serif" font-weight="600">'+
     title+'<path stroke="#ced3d1" d="M14 45 H'+(w-14)+'"/>'+frames+wires+nodes+'</svg>';
-  return {svg,w,on:out.on};
+  const bits=split ? Array.from({length:32},(_,i)=>nets.get("G"+i)?.on ?? false) : null;
+  return {svg,w,on:out.on,bits};
 }
 const examples=[
   ["0-0 0-0 0-1 0-1 1 1","0 & 1",[0,1,4]],
@@ -460,8 +451,13 @@ function preset() {
   update(on);
 }
 function render() {
-  const {svg}=diagram(current,$("expr").value.trim(),true,$("per32").checked);
+  const {svg,bits}=diagram(current,$("expr").value.trim(),true,$("per32").checked);
   $("canvas").innerHTML=svg;
+  // Keep the register outside the circuit. Order from MSB to LSB on every screen.
+  $("register").hidden=!bits;
+  $("registerBits").innerHTML=bits ? bits.map((on,i)=>
+    '<span class="register-bit'+(on?" high":"")+'" data-bit="'+i+'"><span>G'+i+'</span><b>'+Number(on)+'</b></span>'
+  ).reverse().join("") : "";
 }
 function update(initial=[]) {
   try{

@@ -111,7 +111,7 @@ async function checkLayout(expectedGates){
     });
     return {count:gates.length,fronts,balanced:Math.abs(left-right)<4*scale && Math.min(left,right)>15*scale,
       fits:top>6*scale && top<24*scale && bottom>10*scale && bottom<24*scale,
-      spaced:headings.every((t,i)=>!i || t.left>headings[i-1].right+8*scale)};
+      spaced:headings.length===2 && headings.every((t,i)=>!i || t.left>headings[i-1].right+8*scale)};
   });
   assert.deepEqual(layout,{count:expectedGates,fronts:true,balanced:true,fits:true,spaced:true});
 }
@@ -120,7 +120,10 @@ await checkLayout(1);
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
 await checkFronts([["AND","AND","G0-0","G0-1"]]);
 assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
-assert.match(await p.textContent(".lut-front"),/Input 0x03.*Fire 0x00000001/);
+assert.equal(await p.getAttribute(".lut-front","data-input-bits"),"3");
+assert.equal(await p.getAttribute(".lut-front","data-fired"),"1");
+assert.doesNotMatch(await p.textContent("#canvas"),/Indexed Mark|Finish|TR =|Input 0x|Fire 0x|256 × 32 bit/);
+await checkOutput(3,1);
 assert.deepEqual(await p.locator('.slot').allTextContents(),["bit 0","bit 1","bit 2","bit 3"]);
 assert(await p.locator(".tr-bit path").evaluateAll(paths=>
   paths.length>0 && paths.every(el=>/^[MHV0-9. -]+$/.test(el.getAttribute("d")))));
@@ -134,14 +137,16 @@ async function checkTruth(inputs, secondGroup, final){
     for(let i=0;i<count;i++) if(mask & (1<<i))
       document.querySelector('[data-input="'+i+'"]').dispatchEvent(new MouseEvent("click",{bubbles:true}));
     const bits=Array.from(document.querySelectorAll(".tr-bit"),n=>n.dataset.value);
-    const front=document.querySelector(".lut-front").textContent.match(/Input (0x[0-9A-F]+).*Fire (0x[0-9A-F]+)/);
-    return [Number(front[1]),Number(front[2]),...bits,document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
+    const front=document.querySelector(".lut-front").dataset;
+    const shown=[...document.querySelectorAll(".register-bit b")].reverse().map(el=>el.textContent);
+    return [Number(front.inputBits),Number(front.fired),...bits,shown.join(""),document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
   }),inputs);
   for(const [mask,value] of outputs.entries()){
     const g0=(mask&3)===3 || (mask&12)===12;
     const g1=secondGroup(mask);
     const fire=Number((mask&3)===3)+2*Number((mask&12)===12);
-    assert.deepEqual(value,[mask&15,fire,...[g0,g1,final(g0,g1)].map(v=>v?"1":"0")],"Per32 inputs "+mask);
+    const expected=[g0,g1].map(v=>v?"1":"0");
+    assert.deepEqual(value,[mask&15,fire,...expected,expected.join("").padEnd(32,"0"),final(g0,g1)?"1":"0"],"Per32 inputs "+mask);
   }
 }
 await checkTruth(6,mask=>!!(mask&48),(a,b)=>a&&b);
@@ -199,11 +204,25 @@ assert.match(await p.textContent('#canvas'),/TRIG = 1/);
 await p.click('[data-input="4"]');
 assert.match(await p.textContent('#canvas'),/TRIG = 0/);
 await p.uncheck('#per32');
+assert(await p.isHidden('#register'));
 assert.equal(await p.locator('.lut-front').count(),0);
 assert.match(await p.textContent('#canvas'),/TRIG = 0/);
 // Both ANDs in SubTR 0 can set G0. G1 must suppress either contribution.
 await p.check('#per32');
 await checkTruth(5,mask=>!!(mask&16),(a,b)=>a&&!b);
+// Check group bits from the wires independently of visible labels.
+async function checkOutput(mask,trigger){
+  const value=await p.locator('.tr-bit').evaluateAll(bits=>
+    bits.reduce((m,b)=>m+Number(b.dataset.value)*2**Number(b.dataset.bit),0));
+  assert.equal(value,mask);
+  const cells=await p.locator('#register .register-bit').evaluateAll(els=>els.map(el=>
+    [el.firstElementChild.textContent,el.lastElementChild.textContent,el.classList.contains("high")]));
+  assert.deepEqual(cells,Array.from({length:32},(_,i)=>{
+    const bit=31-i, on=(mask>>>bit)&1;
+    return ["G"+bit,String(on),!!on];
+  }));
+  assert((await p.textContent('#canvas')).includes('TRIG = '+trigger));
+}
 // Example 7 duplicates ch 4 in both banks. One click changes both inputs.
 await p.selectOption('#example',{index:6});
 assert(await p.isChecked('#per32'));
@@ -214,28 +233,29 @@ assert.equal(await p.locator('.tr-bit[data-bit="1"] [data-direct]').count(),1);
 assert.equal(await p.locator('#canvas text').filter({hasText:/^OR$/}).count(),1);
 const shared=p.locator('[data-key="1/4/0"]');
 assert.equal(await shared.count(),2);
-assert.match(await p.textContent('#canvas'),/TR = 0x00000001.*TRIG = 1/);
+await checkOutput(0x00000001,1);
 await shared.last().click();
 assert.deepEqual(await shared.evaluateAll(es=>es.map(e=>e.getAttribute("aria-pressed"))),["false","false"]);
-assert.match(await p.textContent('#canvas'),/TR = 0x00000000.*TRIG = 0/);
+await checkOutput(0x00000000,0);
 await p.click('#clear');
 for (const ch of [4,5,6,7,8]) await p.locator('[data-key="1/'+ch+'/0"]').first().click();
-assert.match(await p.textContent('#canvas'),/TR = 0x00000001.*TRIG = 1/);
+await checkOutput(0x00000001,1);
 await p.click('#all');
-assert.match(await p.textContent('#canvas'),/TR = 0x00000003.*TRIG = 0/);
+await checkOutput(0x00000003,0);
 await p.fill('#expr','31');
 await p.fill('#signals','(31-0 1 0 -1) (31-0 1 0 -1) (31-0 1 0 1)');
 assert.equal(await p.locator('.slot').count(),2);
 await p.click('#all');
-assert.match(await p.textContent('#canvas'),/TR = 0x80000000.*Fire 0x00000001.*TRIG = 1/);
+assert.equal(await p.getAttribute(".lut-front","data-fired"),"1");
+await checkOutput(0x80000000,1);
 await p.selectOption('#example',{index:4});
 await p.check('#per32');
 assert(await p.isEnabled('#save'));
 await checkLayout(4);
 await checkFronts(Array.from({length:5},(_,i)=>["AND","G"+i+"-0"]));
-for (const title of await p.locator('.lut-front').allTextContents())
-  assert.match(title,/8\/8 inputs.*Input 0xFF.*Fire 0x00000001/);
-assert.match(await p.textContent('#canvas'),/TR = 0x0000001F.*TRIG = 1/);
+assert(await p.locator('.lut-front').evaluateAll(frames=>frames.every(el=>
+  el.textContent.includes("8/8 inputs") && el.dataset.inputBits==="255" && el.dataset.fired==="1")));
+await checkOutput(0x0000001F,1);
 // Dropping any one of the 40 physical inputs must break the coincidence.
 const keys=await p.locator('#canvas [data-key]').evaluateAll(es=>es.map(e=>e.dataset.key));
 assert.deepEqual(keys,Array.from({length:40},(_,i)=>[0xc0a80101+Math.floor(i/20),i%20,0].join("/")));

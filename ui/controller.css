@@ -41,3 +41,36 @@ button:enabled:active,button.pressed{filter:brightness(.83);box-shadow:inset 0 0
 #deleteQuestion{font-size:15px;overflow-wrap:anywhere;margin:0 0 16px}
 #deleteDialog form{justify-content:flex-end}
 #confirmDelete{background:#963d21;color:white;border:none}
+
+#register:not([hidden]){
+  container-type:inline-size;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px;
+  margin:14px 0;
+  border:1px solid #ced3d1;
+  border-radius:10px;
+}
+#registerBits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:6px;flex:1}
+.register-bit{
+  text-align:center;
+  font:600 11px/1.4 "Noto Serif",serif;
+  color:#525858;
+  background:#f7f9f8;
+  border:1px solid #ced3d1;
+  border-radius:5px;
+  padding:3px 0;
+}
+.register-bit b{display:block;font-size:16px;line-height:1.25}
+.register-bit.high{color:#17593e;border-color:#17593e;background:#d4f1df}
+@container (min-width:1160px){#registerBits{grid-template-columns:repeat(32,minmax(0,1fr))}}
+@container (max-width:570px){#registerBits{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}}
+@container (max-width:250px){#registerBits{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media print{
+  #viewer:has(#per32:checked) :is(.diagram-tools,#result>p,#result>.bar:first-child){display:none}
+  #viewer:has(#per32:checked) #result{margin:0;border:none}
+  #viewer:has(#per32:checked) #canvas{margin:5px 0}
+  #register:not([hidden]){break-inside:avoid;print-color-adjust:exact;margin:6px 0;padding:6px}
+  #registerBits{grid-template-columns:repeat(32,minmax(0,1fr));gap:3px}
+}
