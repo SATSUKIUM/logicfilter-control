@@ -74,6 +74,21 @@ const checkFronts=async expected=>{
   });
   assert.deepEqual(inside,expected);
 };
+// Every group wire, including a repeated reference, joins the parent
+// expression at the frame edge without an intermediate group node.
+const checkConnections=async count=>{
+  const {incoming,outgoing}=await p.locator("#canvas svg").evaluate(svg=>{
+    const edge=svg.querySelector(".lut-parent rect").x.baseVal.value;
+    const inputs=[...svg.querySelectorAll(":scope > path")].map(path=>path.getPointAtLength(0))
+      .filter(pt=>pt.x===edge);
+    const ends=[...svg.querySelectorAll(".tr-bit > path")].map(path=>path.getPointAtLength(path.getTotalLength()))
+      .filter(pt=>pt.x===edge);
+    return {incoming:ends.map(p=>p.y).sort(),outgoing:inputs.map(p=>p.y).sort()};
+  });
+  assert.equal(incoming.length,count);
+  assert.deepEqual(outgoing,incoming);
+};
+await checkConnections(2);
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
 await checkFronts([["AND","AND","G0-0","G0-1"]]);
 assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
@@ -109,6 +124,7 @@ assert.equal(await p.locator("[data-direct]").count(),5);
 await p.selectOption('#example',{index:2});
 await p.check('#per32');
 await checkFronts([["AND","G0-0"]]);
+await checkConnections(4);
 assert.deepEqual(await signalNames(0),["G0-0","C"]);
 await p.fill('#signals','(0-0 1 0 0) (0-0 1 1 0) (0-1 1 2 0) (0-1 1 3 0) (1 1 4 0) (2 1 5 0)');
 await checkFronts([["AND","AND","G0-0","G0-1"]]);
@@ -128,11 +144,13 @@ const groupLabels=await p.locator("#canvas svg").evaluate(svg=>{
   const positions=name=>labels.filter(el=>el.textContent===name)
     .map(el=>({x:el.x.baseVal[0].value,y:el.y.baseVal[0].value}));
   const [or]=positions("OR");
-  const [g0,pin0]=positions("G0"),[g1,pin1]=positions("G1");
-  return g0.x===or.x && g0.y<or.y && g0.x<pin0.x &&
-    or.x<g1.x && g1.x<pin1.x && g1.y<pin1.y;
+  const [g0]=positions("G0"),[g1]=positions("G1");
+  const edge=svg.querySelector(".lut-parent rect").x.baseVal.value;
+  return positions("G0").length===1 && positions("G1").length===1 &&
+    g0.x===or.x && g0.y<or.y && or.x<g1.x && g1.x<edge;
 });
 assert(groupLabels);
+await checkConnections(2);
 const diagram=await p.textContent("#canvas");
 assert.match(diagram,/Front LUT/);
 assert.match(diagram,/Parent LUT/);

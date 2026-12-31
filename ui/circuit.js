@@ -216,11 +216,11 @@ function diagram(model, expr, interactive=false, per32=false) {
   const inputOffset=(i,count,h)=>count===1?0:(i/(count-1)-.5)*h*1.45;
   function place(n) {
     if (inParent && n.label) {
-      const {on}=nets.get(n.label), color=on?green:ink;
-      nodes+='<rect x="'+(pinX-30)+'" y="'+(y-14)+'" width="60" height="28" rx="14" stroke="'+color+
-        '" stroke-width="2" fill="'+(on?"#72cf9d":"#fff")+'"/>'+text(pinX,y+5,n.label,14,color);
+      // The group is already labeled at its source. Continue its wire
+      // from the frame edge directly into the parent expression.
+      const pin={x:pinX,y,on:nets.get(n.label).on};
       y+=pitch;
-      return {x:pinX+30,y:y-pitch,on};
+      return pin;
     }
     if (n.key) {
       const on=active.has(n.key), color=on?green:"#606566";
@@ -284,7 +284,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     }
     const start=left+frontWidth+12;
     const trX=start+Math.max(92,64+12*tracks.length)+(plan.maxSources>1?60:0);
-    const pinX=trX+178+forks*12;
+    const pinX=trX+122+forks*12;
     const spacing=Math.min(22,(trX-60-start)/tracks.length);
     let fork=0;
     for (const [label,net] of nets) {
@@ -309,15 +309,15 @@ function diagram(model, expr, interactive=false, per32=false) {
       }
       if (merge) gate({op:"|",label},trX,cy,h,false,on);
       else nodes+=text(trX+74,cy-9,label,14,on?green:ink);
-      wires+=wire('M'+(trX+36)+' '+cy+' H'+(pins.length?pinX-30:pinX-58),on);
-      if (!pins.length) nodes+=text(pinX-46,cy+5,"Unused",13,"#963d21","start");
+      wires+=wire('M'+(trX+36)+' '+cy+' H'+pinX,on);
+      if (!pins.length) nodes+=text(pinX+10,cy+5,"Unused",13,"#963d21","start");
       if (pins.length>1) {
         const branch=trX+110+12*fork++;
         const last=firstY+pins.at(-1)*pitch;
         wires+=wire('M'+branch+' '+cy+' V'+last,on);
         for (const i of pins) {
           const row=firstY+i*pitch;
-          if (row!==cy) wires+=wire('M'+branch+' '+row+' H'+(pinX-30),on);
+          if (row!==cy) wires+=wire('M'+branch+' '+row+' H'+pinX,on);
           if (row!==last) nodes+='<circle cx="'+branch+'" cy="'+row+'" r="4" fill="'+(on?green:"#969f9f")+'"/>';
         }
       }
@@ -362,7 +362,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     diagramBottom=base+18;
   }
   const pinX=split?drawTR(y):0;
-  const parentRight=split ? Math.max(x(root.depth)+61,pinX+112) : x(root.depth)+60;
+  const parentRight=split ? Math.max(x(root.depth)+61,pinX+168) : x(root.depth)+60;
   const trigX=plan ? parentRight+152 : x(root.depth)+165;
   const width = trigX+140;
   const parentTop=y-62;
@@ -372,7 +372,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     const label=plan.span<=8 ? "Parent LUT · "+(2**plan.span)+" × 1 bit" :
       "Parent LUTs + combine";
     const lastPin=y-(split?pitch:49);
-    frame("parent",split?pinX-56:5,parentTop,parentRight,lastPin+35,label);
+    frame("parent",split?pinX:5,parentTop,parentRight,lastPin+35,label);
   }
   nodes+='<path stroke="'+color+'" stroke-width="3" d="M'+out.x+' '+out.y+' H'+(trigX-52)+'"/>'+
     '<rect x="'+(trigX-52)+'" y="'+(out.y-18)+'" width="104" height="36" rx="7" fill="'+color+'"/>'+
@@ -397,10 +397,10 @@ function diagram(model, expr, interactive=false, per32=false) {
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
   const topLabel=split ? text(166,29,"Per32  ·  Indexed Mark",13,ink,"start")+
     text(Math.max(330,left+frontWidth+14),29,"TR = "+hex(trMask,8),13,ink,"start")+
-    text(pinX-46,29,"Finish  ·  after all FEMs",13,"#6846a0","start") :
+    text(pinX+10,29,"Finish  ·  after all FEMs",13,"#6846a0","start") :
     plan ? text(166,29,"Per32  ·  Parent only",13,ink,"start") :
     rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";
-  const exprX=split ? pinX+142 : x(2)+86;
+  const exprX=split ? pinX+198 : x(2)+86;
   const title=text(16,29,"Input",14,ink,"start")+control+topLabel+
     text(exprX,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
   const w=Math.max(width,exprX+74+expr.length*9);

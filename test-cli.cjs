@@ -34,14 +34,16 @@ assert.doesNotMatch(per32,/Fire\[|TR\[|tr-mask|[\p{Script=Han}\p{Script=Hiragana
 assert.equal(per32.match(/>OR</g).length,1);
 const repeated=draw("0 | 0",signals);
 assert.equal(repeated.match(/>AND</g).length,2);
-assert.equal(repeated.match(/>G0</g).length,3);
+assert.equal(repeated.match(/>G0</g).length,1);
 assert.match(repeated,/>Unused</);
+assert.match(repeated,/<circle [^>]*r="4"/);
+assert.doesNotMatch(repeated,/rx="14"/);
 assert.doesNotMatch(draw("0","(0 1 7 0)"),/>OR</);
 const five=draw("31","(31 1 0 0) (31 1 8 0) (31 1 16 0) (31 1 24 0) (31 1 32 0)");
 assert.doesNotMatch(five,/lut-front|data-subtr=|data-slot=/);
 assert.equal(five.match(/data-direct=/g).length,5);
 assert.equal(five.match(/>OR</g).length,1);
-assert.equal(five.match(/>G31</g).length,2);
+assert.equal(five.match(/>G31</g).length,1);
 assert.match(draw("RPN 0 8 &"),/Parent LUTs/);
 assert.doesNotMatch(draw("0"),/lut-front|tr-bit/);
 assert.doesNotMatch(draw("31","(31 1 255 0)"),/lut-front/);
