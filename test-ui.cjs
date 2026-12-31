@@ -6,7 +6,7 @@ const p=await b.newPage();
 p.on("pageerror",console.error);
 await p.addInitScript(()=>{let db=["(0 0xc0a80101 0 0)","0"];window.__TAURI__={core:{invoke:async(cmd, {change}={})=>cmd==="destination"?"Test DB":change?db=change[1]:db}}});
 await p.goto('file://'+process.cwd()+'/ui/index.html');
-assert.equal(await p.locator('#names option').count(),5);
+assert.equal(await p.locator('#names option').count(),6);
 assert(await p.isHidden('#state'));
 assert.equal(await p.evaluate(()=>{
   const bottom=document.querySelector('#control>.bar').getBoundingClientRect().bottom;
@@ -45,7 +45,7 @@ const snapshot=()=>p.evaluate(()=>['signals','expr','canvas'].map(id=>{
   const el=document.getElementById(id);
   return el.value??el.innerHTML;
 }));
-for(const i of [1,2,3,4,0]){
+for(const i of [1,2,3,4,5,0]){
   await p.selectOption('#example',{index:i});
   const expected=await snapshot();
   await p.fill('#expr','(');
@@ -60,11 +60,51 @@ for(const i of [1,2,3,4,0]){
       (!i||r.y>=lines[i-1].y+lines[i-1].height));
   }));
 }
+await p.check('#per32');
+assert.match(await p.textContent('#canvas'),/仮配置/);
+await p.selectOption('#example',{index:5});
+assert(await p.isChecked('#per32'));
+assert.equal(await p.locator('.lut-front').count(),2);
+assert.equal(await p.locator('.lut-parent').count(),1);
+const panelWidth=async()=>(await p.locator('#canvas svg').boundingBox()).width;
+const normalWidth=await panelWidth();
+await p.check('#wide');
+assert(await panelWidth()>normalWidth);
+assert(await p.isHidden('#control'));
+await p.uncheck('#wide');
+assert(await p.isVisible('#control'));
+assert.match(await p.textContent('#canvas'),/TRIG = 1/);
+await p.click('[data-input="4"]');
+assert.match(await p.textContent('#canvas'),/TRIG = 0/);
+await p.uncheck('#per32');
+assert.equal(await p.locator('.lut-front').count(),0);
+assert.match(await p.textContent('#canvas'),/TRIG = 0/);
+// Both SubTRs can set G0. G1 must suppress either contribution.
+const outputs=await p.evaluate(()=>{
+  document.getElementById("per32").click();
+  return Array.from({length:32},(_,mask)=>{
+    document.getElementById("clear").click();
+    for(let i=0;i<5;i++) if(mask & (1<<i))
+      document.querySelector('[data-input="'+i+'"]').dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    return document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1];
+  });
+});
+for(const [mask,value] of outputs.entries()){
+  const g0=(mask&3)===3 || (mask&12)===12;
+  assert.equal(value,g0 && !(mask&16) ? "1" : "0","Per32 inputs "+mask);
+}
+await p.selectOption('#example',{index:4});
+await p.check('#per32');
+assert.match(await p.innerText('#message'),/8入力/);
+assert(await p.isDisabled('#save'));
+await p.uncheck('#per32');
+assert(await p.isVisible('#canvas svg'));
+await p.selectOption('#example',{index:0});
 await p.fill('#name',await p.locator('#names option').first().innerText());
 await singleClick('#name','#storePreset');
 await p.reload();
-assert.equal(await p.locator('#names option').count(),6);
-await p.selectOption('#names',{index:5});
+assert.equal(await p.locator('#names option').count(),7);
+await p.selectOption('#names',{index:6});
 await p.click('#pull');
 assert(await p.isDisabled('#send'));
 await p.click('#loadPreset');
@@ -133,16 +173,16 @@ const remote=await p.innerText('#remote');
 await p.click('#deletePreset');
 assert.match(await p.innerText('#deleteQuestion'),/English test/);
 await p.keyboard.press('Escape');
-assert.equal(await p.locator('#names option').count(),7);
+assert.equal(await p.locator('#names option').count(),8);
 await p.click('#deletePreset');
 await p.click('#confirmDelete');
-await p.waitForFunction(()=>document.querySelector('#names').options.length===6);
+await p.waitForFunction(()=>document.querySelector('#names').options.length===7);
 assert(await p.isDisabled('#deletePreset'));
 assert.deepEqual(await snapshot(),beforeDelete);
 assert.equal(await p.innerText('#remote'),remote);
 assert.equal(await p.evaluate(()=>window.pushes),1);
 await p.reload();
-assert.equal(await p.locator('#names option').count(),6);
+assert.equal(await p.locator('#names option').count(),7);
 assert.equal(await p.evaluate(()=>localStorage.getItem('logicfilter:English test')),null);
 for(let width of [1230,390]){
  await p.setViewportSize({width,height:900});

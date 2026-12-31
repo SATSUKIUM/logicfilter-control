@@ -41,6 +41,7 @@ function apply([s,e]){
 }
 for(const id of ["signals","expr"]) $(id).addEventListener("input",sync);
 $("example").addEventListener("change",sync);
+$("per32").addEventListener("change",sync);
 $("restore").addEventListener("click",sync);
 const prefix="logicfilter:";
 function names(selected=$("names").value){

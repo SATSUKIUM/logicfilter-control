@@ -7,6 +7,7 @@ const {compile, diagram} = require("./ui/circuit.js");
 const usage = `Usage: logicfilter-diagram '0 & !1' [-s '(0 1 0 0) (1 1 1 0)'] [-o circuit.svg]
   -e, --trigger-expression  式を位置引数の代わりに指定（RPN も可）
   -s, --trigger-signals     省略時はグループを入力として描画
+      --per32               Per32 の前段LUTと親LUTの境界を点線で表示
   -o, --output              SVG の保存先（既定は標準出力）
   -h, --help                このヘルプを表示`;
 
@@ -16,6 +17,7 @@ function main() {
     options: {
       "trigger-expression": {type:"string", short:"e"},
       "trigger-signals": {type:"string", short:"s"},
+      per32: {type:"boolean"},
       output: {type:"string", short:"o"},
       help: {type:"boolean", short:"h"}
     }
@@ -26,7 +28,7 @@ function main() {
   if (expressions.length !== 1) throw Error(usage);
   const expr = expressions[0].trim();
   const model = compile(values["trigger-signals"], expr);
-  const {svg} = diagram(model, expr);
+  const {svg} = diagram(model, expr, false, values.per32);
   if (values.output === undefined || values.output === "-") console.log(svg);
   else writeFileSync(values.output, svg + "\n");
 }
