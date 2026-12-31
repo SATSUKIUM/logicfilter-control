@@ -186,8 +186,7 @@ function per32Plan({root, rows, unused}) {
   return {span,blocks,direct,labelLength,maxSources,pins:ids.map(id=>"G"+id)};
 }
 const active = new Set();
-let decimal = false;
-function diagram(model, expr, interactive=false, per32=false) {
+function diagram(model, expr, decimal=false, per32=false) {
   const entry = row=>decimal ? row.decimal : row.entry;
   expr=expr.replace(/\d+/g, id=>"G"+Number(id));
   const {root, rows, unused} = model;
@@ -196,6 +195,11 @@ function diagram(model, expr, interactive=false, per32=false) {
   // A repeated signal in one AND has one bit and may have several aliases.
   const aliasWidth=split ? (plan.labelLength-1)*12 : 0;
   const left = Math.max(278,...rows.map(r=>Math.max(r.entry.length,r.decimal.length)*8.5+80))+aliasWidth;
+  const inputX=(14+left)/2;
+  const heading="OUT = "+expr;
+  // Reserve room on both sides of the centered heading, even for a long expression.
+  const headingHalf=Math.ceil(heading.length*4.5);
+  const minCenter=inputX+40+headingHalf;
   // Each group has one TR bit, even when the parent expression reads it twice.
   const nets=new Map();
   const mergeGroups=split && plan.maxSources>1;
@@ -299,7 +303,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     const trX=start+Math.max(74,58+12*tracks.length)+(mergeGroups?40:0);
     const labelX=trX+(mergeGroups?54:12);
     const branchX=labelX+28;
-    const pinX=branchX+16+forks*12;
+    const pinX=Math.max(branchX+16+forks*12,minCenter-parentWidth/2);
     const spacing=Math.min(22,(trX-60-start)/tracks.length);
     let fork=0;
     for (const [label,net] of nets) {
@@ -373,7 +377,9 @@ function diagram(model, expr, interactive=false, per32=false) {
     diagramBottom=base+18;
   }
   const pinX=split?drawTR(y):0;
-  const parentRight=split ? pinX+parentWidth : x(root.depth)+60;
+  const parentLeft=split ? pinX : 5;
+  // Expression-only CLI diagrams enclose the group inputs in the parent frame.
+  const parentRight=split ? pinX+parentWidth : Math.max(x(root.depth)+60,plan ? 2*minCenter-parentLeft : 0);
   const trigX=split ? parentRight+138 : plan ? parentRight+152 : x(root.depth)+165;
   const width = trigX+140;
   if (!split) parentTop=y-62;
@@ -383,7 +389,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     const label=plan.span<=8 ? "Parent LUT · "+(2**plan.span)+" × 1 bit" :
       "Parent LUTs + combine";
     // Fit the frame to the wires and gate outlines, with room for the title.
-    frame("parent",split?pinX:5,split?parentTop-42:parentTop,parentRight,
+    frame("parent",parentLeft,split?parentTop-42:parentTop,parentRight,
       split?parentBottom+16:y-14,label);
   }
   nodes+='<path stroke="'+color+'" stroke-width="3" d="M'+out.x+' '+out.y+' H'+(trigX-52)+'"/>'+
@@ -406,18 +412,11 @@ function diagram(model, expr, interactive=false, per32=false) {
     const p=place(group);
     nodes+=text(p.x+15,p.y+5,"Unused",13,"#963d21","start");
   }
-  const hint="Show FEM IDs in dotted decimal";
-  const control=interactive ? `<g id="dec" transform="translate(-88 0)" role="switch" tabindex="0" aria-checked="${decimal}" aria-label="${hint}" style="cursor:pointer">
-    <title>${hint}</title>
-    <rect x="154" y="6" width="91" height="34" fill="transparent"/>
-    <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#606566"}"/>
-    <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
-    ${text(205,28,"dec",13,ink,"start")}</g>` : "";
   const topLabel=!plan && rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";
-  const exprX=plan ? 166 : x(2)+86;
-  const w=Math.max(width,exprX+74+expr.length*9);
-  const title=text(16,29,"Input",14,ink,"start")+control+topLabel+
-    text(plan?w-16:exprX,29,formatExpression("OUT = "+expr,true)[0],13,ink,plan?"end":"start");
+  const exprX=plan ? (parentLeft+parentRight)/2 : x(2)+86;
+  const w=Math.max(width,exprX+(plan?headingHalf:2*headingHalf)+20);
+  const title=text(inputX,29,"Input",14)+topLabel+
+    text(exprX,29,formatExpression(heading,true)[0],13,ink,plan?"middle":"start");
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+Math.max(y,bottom,diagramBottom)+'" font-family="Noto Serif,Noto Serif JP,serif" font-weight="600">'+
     title+'<path stroke="#ced3d1" d="M14 45 H'+(w-14)+'"/>'+frames+wires+nodes+'</svg>';
   const bits=split ? Array.from({length:32},(_,i)=>nets.get("G"+i)?.on ?? false) : null;
@@ -450,8 +449,11 @@ function preset() {
   $("expr").value=expr;
   update(on);
 }
+function currentDiagram() {
+  return diagram(current,$("expr").value.trim(),$("dec").checked,$("per32").checked);
+}
 function render() {
-  const {svg,bits}=diagram(current,$("expr").value.trim(),true,$("per32").checked);
+  const {svg,bits}=currentDiagram();
   $("canvas").innerHTML=svg;
   // Keep the register outside the circuit. Order from MSB to LSB on every screen.
   $("register").hidden=!bits;
@@ -478,12 +480,6 @@ function update(initial=[]) {
   }
 }
 function toggle(event) {
-  if(event.target.closest("#dec")){
-    decimal=!decimal;
-    render();
-    if(event.type==="keydown") $("dec").focus();
-    return;
-  }
   const item=event.target.closest("[data-key]");
   if (!item) return;
   const {key,input}=item.dataset;
@@ -498,6 +494,7 @@ if (typeof module !== "undefined" && module.exports) {
 }
 function initBrowser() {
 $("per32").onchange=()=>update(null);
+$("dec").onchange=()=>{if(!$("result").hidden) render();};
 $("canvas").onclick=toggle;
 $("canvas").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle(e);}};
 $("clear").onclick=()=>{active.clear();render();};
@@ -521,7 +518,7 @@ $("language").onclick=()=>{
 $("print").onclick=()=>window.print();
 $("save").onclick=()=>{
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([diagram(current,$("expr").value.trim(),false,$("per32").checked).svg],{type:"image/svg+xml"}));
+  a.href=URL.createObjectURL(new Blob([currentDiagram().svg],{type:"image/svg+xml"}));
   a.download="trigger-circuit.svg";
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);

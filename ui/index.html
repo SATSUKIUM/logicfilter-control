@@ -63,7 +63,7 @@ select{max-width:100%}
 @media(max-width:600px){nav a:nth-child(2){order:3;width:100%;margin:0}nav{gap:6px}}
 @media(max-width:780px){.inputs{grid-template-columns:1fr}.push{margin-left:0}section{padding:12px}nav{font-size:12px}}
 @page{size:A4 landscape;margin:9mm}
-@media print{.lut-mode,#dec,nav,.edit,button,select,#message,small{display:none}body,main,section{padding:0;background:white;border:none}svg{max-height:135mm}h1{font-size:18px}}
+@media print{.lut-mode,nav,.edit,button,select,#message,small{display:none}body,main,section{padding:0;background:white;border:none}svg{max-height:135mm}h1{font-size:18px}}
 </style>
 
 <main>
@@ -117,6 +117,7 @@ select{max-width:100%}
 <div class="bar diagram-tools">
 <label class="lut-mode"><input type="checkbox" id="per32"><span data-en="Per32 LUT boundaries">Per32 の LUT 境界</span></label>
 <label class="lut-mode"><input type="checkbox" id="wide"><span data-en="Enlarge diagram">図を拡大</span></label>
+<label class="lut-mode" title="Show FEM IDs in dotted decimal"><input type="checkbox" id="dec">dec</label>
 <button id="save" class="push primary" data-en="Save SVG">SVG 保存</button><button id="print" data-en="Print / PDF">印刷 / PDF</button></div>
 <section id="result">
 <div class="bar"><p id="formula"></p>

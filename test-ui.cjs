@@ -60,8 +60,27 @@ for(const i of [1,2,3,4,5,6,0]){
     return lines.every((r,i)=>r.x+r.width<=area.width && r.y+r.height<=area.height &&
       (!i||r.y>=lines[i-1].y+lines[i-1].height));
   }));
+  await p.check('#per32');
+  assert(await p.locator('#canvas svg').evaluate(svg=>{
+    const center=el=>{const r=el.getBBox();return r.x+r.width/2;};
+    const headings=[...svg.querySelectorAll(':scope > text')];
+    const aligned=(prefix,selector)=>{
+      const title=headings.find(el=>el.textContent.startsWith(prefix));
+      const frame=svg.querySelector(selector);
+      return Math.abs(center(title)-center(frame))<1 && title.getBBox().y+title.getBBox().height<frame.getBBox().y;
+    };
+    return aligned("Input","[data-input] rect") && aligned("OUT = ",".lut-parent rect");
+  }),"Heading alignment for example "+(i+1));
 }
 await p.check('#per32');
+assert.equal(await p.locator('.diagram-tools #dec').count(),1);
+assert.equal(await p.locator('#canvas #dec').count(),0);
+const original=await snapshot();
+await p.check('#dec');
+assert.match(await p.textContent('#canvas'),/192\.168\.1\.1/);
+await checkOutput(3,1);
+await p.uncheck('#dec');
+assert.deepEqual(await snapshot(),original);
 // Check the actual SVG geometry. No group OR belongs in a front LUT.
 const checkFronts=async expected=>{
   const inside=await p.locator("#canvas svg").evaluate(svg=>{
