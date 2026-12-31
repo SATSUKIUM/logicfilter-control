@@ -43,9 +43,15 @@ assert.equal(five.match(/>OR</g).length,1);
 assert.match(five,/TR\[31\]/);
 assert.match(draw("RPN 0 8 &"),/Parent LUTs/);
 assert.doesNotMatch(draw("0"),/lut-front|tr-bit/);
-assert.match(draw("31","(31 1 39 0)"),/SubTR 4/);
-assert.match(draw("0","(0-1 1 0 0) (0-1 2 0 0)"),/Example layout/);
-assert.match(draw("0","(0-1 1 0 0) (0-1 1 0 -2)"),/Example layout/);
+assert.doesNotMatch(draw("31","(31 1 39 0)"),/lut-front/);
+assert.match(draw("31","(31-1 1 38 0) (31-1 1 39 0)"),/SubTR 4/);
+assert.doesNotMatch(draw("0","(0-1 1 0 0)"),/lut-front/);
+const mixed=draw("0 & 1","(0-0 1 0 0) (0-0 2 0 0) (0-1 1 1 0) (0-1 2 1 0) (1 1 2 0) (1 2 2 0)");
+assert.equal(mixed.match(/lut-front/g).length,2);
+assert.equal(mixed.match(/>OR</g).length,2);
+assert.doesNotMatch(mixed,/SubTR|data-subtr/);
+assert.match(draw("0","(0-1 1 0 0) (0-1 2 0 0)"),/Logical view/);
+assert.match(draw("0","(0-1 1 0 0) (0-1 1 0 -2)"),/Logical view/);
 for (const raw of ["(0-1 1 7 0) (0-1 1 8 0)",
   Array.from({length:9},(_,i)=>"(0-1 1 "+i+" 0)").join(" ")]) {
   const result=run("--per32","0","-s",raw);

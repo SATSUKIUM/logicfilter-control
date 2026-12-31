@@ -61,10 +61,52 @@ for(const i of [1,2,3,4,5,0]){
   }));
 }
 await p.check('#per32');
-assert.match(await p.textContent('#canvas'),/Example layout/);
+// Example 1 uses two FEMs. Only the two subgroup ANDs are front logic.
+const checkFronts=async expected=>{
+  const inside=await p.locator("#canvas svg").evaluate(svg=>{
+    const frames=[...svg.querySelectorAll(".lut-front rect")].map(el=>el.getBoundingClientRect());
+    const labels=[...svg.querySelectorAll("text")].filter(el=>!el.closest(".lut-front"));
+    return frames.map(f=>labels.filter(el=>{
+      const r=el.getBoundingClientRect();
+      return r.left<f.right && r.right>f.left && r.top<f.bottom && r.bottom>f.top;
+    }).map(el=>el.textContent).sort());
+  });
+  assert.deepEqual(inside,expected);
+};
+const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
+await checkFronts([["AND","G0-0"],["AND","G0-1"]]);
+assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
+assert.deepEqual(await signalNames(1),["E","F"]);
+assert.equal(await p.locator('#canvas text').filter({hasText:/^OR$/}).count(),2);
+// Check both intermediate TR bits and the final result for every input.
+async function checkTruth(inputs, secondGroup, final){
+  const outputs=await p.evaluate(count=>Array.from({length:2**count},(_,mask)=>{
+    document.getElementById("clear").click();
+    for(let i=0;i<count;i++) if(mask & (1<<i))
+      document.querySelector('[data-input="'+i+'"]').dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    const bits=Array.from(document.querySelectorAll(".tr-bit"),n=>n.dataset.value);
+    return [...bits,document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
+  }),inputs);
+  for(const [mask,value] of outputs.entries()){
+    const g0=(mask&3)===3 || (mask&12)===12;
+    const g1=secondGroup(mask);
+    assert.deepEqual(value,[g0,g1,final(g0,g1)].map(v=>v?"1":"0"),"Per32 inputs "+mask);
+  }
+}
+await checkTruth(6,mask=>!!(mask&48),(a,b)=>a&&b);
+await p.selectOption('#example',{index:1});
+await p.check('#per32');
+await checkFronts([]);
+await p.selectOption('#example',{index:2});
+await p.check('#per32');
+await checkFronts([["AND","G0-0"]]);
+assert.deepEqual(await signalNames(0),["G0-0","C"]);
+await p.fill('#signals','(0-0 1 0 0) (0-0 1 1 0) (0-1 1 2 0) (0-1 1 3 0) (1 1 4 0) (2 1 5 0)');
+await checkFronts([["AND","AND","G0-0","G0-1"]]);
+assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
 await p.selectOption('#example',{index:5});
 assert(await p.isChecked('#per32'));
-assert.equal(await p.locator('.lut-front').count(),2);
+await checkFronts([["AND","G0-0"],["AND","G0-1"]]);
 assert.equal(await p.locator('.lut-parent').count(),1);
 const sources=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-subtr]').evaluateAll(nodes=>nodes.map(n=>n.dataset.subtr));
 assert.deepEqual(await sources(0),["0","1"]);
@@ -89,21 +131,8 @@ await p.uncheck('#per32');
 assert.equal(await p.locator('.lut-front').count(),0);
 assert.match(await p.textContent('#canvas'),/TRIG = 0/);
 // Both SubTRs can set G0. G1 must suppress either contribution.
-const outputs=await p.evaluate(()=>{
-  document.getElementById("per32").click();
-  return Array.from({length:32},(_,mask)=>{
-    document.getElementById("clear").click();
-    for(let i=0;i<5;i++) if(mask & (1<<i))
-      document.querySelector('[data-input="'+i+'"]').dispatchEvent(new MouseEvent("click",{bubbles:true}));
-    const bits=Array.from(document.querySelectorAll(".tr-bit"),n=>n.dataset.value);
-    return [...bits,document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
-  });
-});
-for(const [mask,value] of outputs.entries()){
-  const g0=(mask&3)===3 || (mask&12)===12;
-  const g1=!!(mask&16);
-  assert.deepEqual(value,[g0,g1,g0&&!g1].map(v=>v?"1":"0"),"Per32 inputs "+mask);
-}
+await p.check('#per32');
+await checkTruth(5,mask=>!!(mask&16),(a,b)=>a&&!b);
 await p.selectOption('#example',{index:4});
 await p.check('#per32');
 assert.match(await p.innerText('#message'),/8入力/);

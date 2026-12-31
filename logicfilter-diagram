@@ -7,7 +7,7 @@ const {compile, diagram} = require("./ui/circuit.js");
 const usage = `Usage: logicfilter-diagram '0 & !1' [-s '(0 1 0 0) (1 1 1 0)'] [-o circuit.svg]
   -e, --trigger-expression  式を位置引数の代わりに指定（RPN も可）
   -s, --trigger-signals     省略時はグループを入力として描画
-      --per32               Per32 の前段LUTと親LUTの境界を点線で表示
+      --per32               Per32 の論理図でサブグループの AND と親式を点線で囲む
   -o, --output              SVG の保存先（既定は標準出力）
   -h, --help                このヘルプを表示`;
 

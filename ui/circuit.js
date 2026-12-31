@@ -121,8 +121,8 @@ function formatExpression(source,svg=false,limit=Infinity){
   }
   return lines;
 }
-// A group may appear repeatedly in the expression, but contributes only
-// once per bank. Keep the input rows for aliases and shared input toggles.
+// Draw the logical terms that set each TR bit. A subgroup AND and a
+// direct input are distinct sources even if the CPU folds them into one entry.
 function per32Plan({root, rows, unused}) {
   const ids=[], groups=new Map();
   function visit(n) {
@@ -133,53 +133,38 @@ function per32Plan({root, rows, unused}) {
   visit(root);
   for (const g of unused) groups.set(g.label,g);
   const span=Math.max(...ids)-Math.min(...ids)+1;
-  if (!rows.length) return {span,banks:[]};
+  if (!rows.length) return {span};
 
   const keys=[...new Set(rows.map(r=>r.key))];
   const channel=k=>Number(k.split("/")[1]);
   const fixed=new Set(keys.map(k=>k.split("/")[0])).size===1 &&
     new Set(keys.map(channel)).size===keys.length && keys.every(k=>channel(k)<40);
-  const terms=[];
+  const fronts=new Map(), direct=[];
+  let maxTerms=0;
   for (const group of groups.values()) {
+    maxTerms=Math.max(maxTerms,group.children.length);
     for (const term of group.children) {
-      const inputs=new Set((term.children || [term]).map(r=>r.key));
+      const rows=term.children || [term];
+      const inputs=new Set(rows.map(r=>r.key));
+      const bank=fixed ? Math.floor(channel(rows[0].key)/8) : null;
+      const source={label:group.label,term,bank};
+      if (rows.length===1) {
+        direct.push({...source,term:rows[0]});
+        continue;
+      }
       check(inputs.size<=8,term.label+tr(" の AND は8入力を超えるため、前段LUTに収まりません。"," has more than 8 inputs and cannot fit in a front LUT."));
-      terms.push({group,term,inputs});
+      check(!fixed || rows.every(r=>Math.floor(channel(r.key)/8)===bank),
+        term.label+tr(" の AND は ch/8 の区画をまたぐため、1つの前段LUTに収まりません。"," crosses ch/8 banks and cannot fit in a single front LUT."));
+      // For multiple FEMs there is no measured ch/8 mapping. Show each
+      // subgroup on its own instead of inferring a physical bank assignment.
+      const key=bank ?? term.label;
+      if (!fronts.has(key)) fronts.set(key,{bank,terms:[]});
+      fronts.get(key).terms.push(source);
     }
   }
-
-  // The benchmark uses ch/8. Other input formats need an illustrative
-  // mapping: co-locate all ANDs sharing an input, without duplicating it.
-  const bank=new Map();
-  if (fixed) {
-    for (const key of keys) bank.set(key,Math.floor(channel(key)/8));
-  } else {
-    const components=new Map(keys.map(k=>[k,new Set([k])]));
-    for (const {inputs} of terms) {
-      const merged=new Set();
-      for (const key of inputs) for (const k of components.get(key)) merged.add(k);
-      check(merged.size<=8,tr("入力を共有する AND 群が1つの SubTR に収まりません。","ANDs sharing inputs do not fit in one SubTR."));
-      for (const key of merged) components.set(key,merged);
-    }
-    const capacity=Array(5).fill(8);
-    for (const set of [...new Set(components.values())].sort((a,b)=>b.size-a.size)) {
-      const i=capacity.findIndex(c=>c>=set.size);
-      check(i>=0,tr("この仮配置では5つの SubTR に収まりません。","This example layout exceeds five SubTRs."));
-      capacity[i]-=set.size;
-      for (const key of set) bank.set(key,i);
-    }
-  }
-
-  const banks=Array.from({length:5},(_,i)=>({i,groups:new Map()}));
-  for (const {group,term,inputs} of terms) {
-    const i=bank.get(inputs.values().next().value);
-    check([...inputs].every(k=>bank.get(k)===i),
-      term.label+tr(" の AND は ch/8 の区画をまたぐため、1つの前段LUTに収まりません。"," crosses ch/8 banks and cannot fit in a single front LUT."));
-    const local=banks[i].groups;
-    if (!local.has(group.label)) local.set(group.label,{...group,children:[]});
-    local.get(group.label).children.push(term);
-  }
-  return {span,fixed,banks:banks.filter(b=>b.groups.size),pins:ids.map(id=>"G"+id)};
+  const blocks=[...fronts.values()];
+  if (fixed) blocks.sort((a,b)=>a.bank-b.bank);
+  return {span,fixed,blocks,direct,maxTerms,pins:ids.map(id=>"G"+id)};
 }
 const active = new Set();
 let decimal = false;
@@ -189,9 +174,9 @@ function diagram(model, expr, interactive=false, per32=false) {
   const {root, rows, unused} = model;
   const left = Math.max(278,...rows.map(r=>Math.max(r.entry.length,r.decimal.length)*8.5+80));
   const plan=per32 ? per32Plan(model) : null;
-  const split=!!plan?.banks.length;
+  const split=!!plan?.pins;
   // Each group has one TR bit, even when the parent expression reads it twice.
-  const nets=new Map(), pitch=76;
+  const nets=new Map(), pitch=split?Math.max(76,12*(plan.maxTerms-1)+20):76;
   if (split) {
     for (const label of [...plan.pins,...unused.map(g=>g.label)]) {
       if (!nets.has(label)) nets.set(label,{sources:[],pins:[]});
@@ -199,7 +184,8 @@ function diagram(model, expr, interactive=false, per32=false) {
     plan.pins.forEach((label,i)=>nets.get(label).pins.push(i));
   }
   const forks=[...nets.values()].filter(net=>net.pins.length>1).length;
-  const trX=left+494, pinX=trX+178+forks*12;
+  const frontWidth=plan?.blocks?.length ? (plan.fixed?326:218) : 0;
+  const trX=left+frontWidth+182, pinX=trX+178+forks*12;
   const x=d=>split && d>2 ? pinX+138*(d-2) : left+138*d;
   const parentRight=split ? Math.max(x(root.depth)+61,pinX+112) : x(root.depth)+60;
   const trigX=plan ? parentRight+152 : x(root.depth)+165;
@@ -229,7 +215,7 @@ function diagram(model, expr, interactive=false, per32=false) {
       return {x:left,y:y-49,on};
     }
     const inputs=n.children.map(place);
-    const a=x(n.depth), b=(inputs[0].y+inputs.at(-1).y)/2;
+    const a=split && !inParent ? left+frontWidth/2+8 : x(n.depth), b=(inputs[0].y+inputs.at(-1).y)/2;
     const on=n.op==="!"?!inputs[0].on:n.op==="&"?inputs.every(c=>c.on):inputs.some(c=>c.on);
     const pass=inputs.length===1 && n.op!=="!";
     const h=gateHeight(inputs.length);
@@ -262,14 +248,15 @@ function diagram(model, expr, interactive=false, per32=false) {
       net.on=on;
       const h=gateHeight(sources.length);
       const merge=sources.length>1;
-      // Route each SubTR contribution to its own gate input. The white
+      // Route each subgroup or direct input to its own gate input. The white
       // clearance at crossings distinguishes them from junction dots.
       wires+='<g class="tr-bit" data-bit="'+bit+'" data-value="'+Number(on)+'">';
       sources.forEach((p,i)=>{
         const end=cy+inputOffset(i,sources.length,h);
-        const start=x(2)+76;
+        const start=left+frontWidth+12;
         const curve='M'+start+' '+p.y+' C'+(start+62)+' '+p.y+' '+(trX-108)+' '+end+' '+(trX-50)+' '+end;
-        wires+='<g data-subtr="'+p.bank+'">'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
+        const bank=p.bank===null ? "" : ' data-subtr="'+p.bank+'"';
+        wires+='<g data-source="'+p.source+'"'+bank+'>'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
           '<path d="'+curve+'" fill="none" stroke="white" stroke-width="6"/>'+
           wire(curve+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
       });
@@ -299,17 +286,22 @@ function diagram(model, expr, interactive=false, per32=false) {
   }
   if (split) {
     const top=y-62;
-    for (const {i,groups} of plan.banks) {
+    function connect({label,term,bank}) {
+      nets.get(label).sources.push({...place(term),bank,source:term.label});
+    }
+    for (const {bank,terms} of plan.blocks) {
       const start=y-62;
-      for (const group of groups.values()) {
-        nets.get(group.label).sources.push({...place(group),bank:i});
-      }
-      frame("front",left+16,start,x(2)+64,y-14,
-        "Front LUT · SubTR "+i+(plan.fixed?" · ch "+(8*i)+"–"+(8*i+7):"")+" · 256 × 32 bit");
+      terms.forEach(connect);
+      const detail=bank===null ? "" : " · SubTR "+bank+" · ch "+(8*bank)+"–"+(8*bank+7)+" · 256 × 32 bit";
+      frame("front",left+16,start,left+frontWidth,y-14,"Front LUT"+detail);
       y+=64;
     }
+    // The OR gate collects all sources outside the front frames. Direct
+    // signals do not pass through a subgroup gate.
+    if (plan.direct.length && plan.blocks.length) y-=30;
+    plan.direct.forEach(connect);
     const span=(plan.pins.length+unused.length-1)*pitch;
-    const base=Math.max(y-78,top+110+span);
+    const base=Math.max(y-(plan.direct.length?14:78),top+110+span);
     y=(top+base-span)/2+12;
     drawTR(y);
     diagramBottom=base+18;
@@ -344,8 +336,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#606566"}"/>
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
-  const topLabel=plan ? text(166,29,"Per32  ·  "+(!split?"Parent only":plan.fixed?"ch / 8":
-    "Example layout by FEM/ch/offset"),13,ink,"start") :
+  const topLabel=plan ? text(166,29,"Per32  ·  "+(split?"Logical view":"Parent only"),13,ink,"start") :
     rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";
   const title=text(16,29,"Input",14,ink,"start")+control+topLabel+
     text(x(2)+86,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
