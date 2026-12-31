@@ -158,12 +158,18 @@ function per32Plan({root, rows, unused}) {
     }
   }
   terms.sort((a,b)=>b.signals.length-a.signals.length || a.first-b.first);
-  const blocks=[], counts=new Map();
-  let maxSources=0;
+  const blocks=[], direct=[];
+  const maxSources=Math.max(...Array.from(groups.values(),g=>g.children.length));
   for (const {label,term,signals} of terms) {
-    let block=blocks.find(b=>b.slots.size+signals.filter(s=>!b.slots.has(s.key)).length<=8);
+    if (signals.length===1) {
+      direct.push({label,term:signals[0]});
+      continue;
+    }
+    // A bank has eight input slots and one independent output per AND.
+    let block=blocks.find(b=>b.outputs.length<32 &&
+      b.slots.size+signals.filter(s=>!b.slots.has(s.key)).length<=8);
     if (!block) {
-      block={bank:blocks.length,slots:new Map(),outputs:new Map(),table:new Uint32Array(256)};
+      block={bank:blocks.length,slots:new Map(),outputs:[],table:new Uint32Array(256)};
       blocks.push(block);
     }
     const {slots,outputs,table}=block;
@@ -173,16 +179,11 @@ function per32Plan({root, rows, unused}) {
       s.slot=slots.get(s.key);
       required|=1<<s.slot;
     }
-    const parent=1<<Number(label.slice(1));
-    for (let x=0;x<256;x++) if ((x&required)===required) table[x]|=parent;
-    if (!outputs.has(label)) {
-      outputs.set(label,[]);
-      counts.set(label,(counts.get(label)||0)+1);
-      maxSources=Math.max(maxSources,counts.get(label));
-    }
-    outputs.get(label).push(signals.length===1 ? signals[0] : {...term,children:signals});
+    const fireBit=1<<outputs.length;
+    for (let x=0;x<256;x++) if ((x&required)===required) table[x]|=fireBit;
+    outputs.push({label,term:{...term,children:signals}});
   }
-  return {span,blocks,labelLength,maxSources,pins:ids.map(id=>"G"+id)};
+  return {span,blocks,direct,labelLength,maxSources,pins:ids.map(id=>"G"+id)};
 }
 const active = new Set();
 let decimal = false;
@@ -204,7 +205,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     plan.pins.forEach((label,i)=>nets.get(label).pins.push(i));
   }
   const forks=[...nets.values()].filter(net=>net.pins.length>1).length;
-  const frontWidth=368;
+  const frontWidth=plan?.blocks?.length ? 368 : 0;
   const x=d=>split && d>2 ? pinX+138*(d-2) : left+138*d;
   const ink = "#2e2d2c", green = "#17593e";
   let y=plan?122:86, wires="", nodes="", index=0;
@@ -236,7 +237,7 @@ function diagram(model, expr, interactive=false, per32=false) {
       return {x:left,y:y-49,on};
     }
     const inputs=n.children.map(place);
-    const a=split && !inParent ? left+(n.op==="&"?166:300) : x(n.depth), b=(inputs[0].y+inputs.at(-1).y)/2;
+    const a=split && !inParent ? left+166 : x(n.depth), b=(inputs[0].y+inputs.at(-1).y)/2;
     const on=n.op==="!"?!inputs[0].on:n.op==="&"?inputs.every(c=>c.on):inputs.some(c=>c.on);
     const pass=inputs.length===1 && n.op!=="!";
     const h=gateHeight(inputs.length);
@@ -291,15 +292,18 @@ function diagram(model, expr, interactive=false, per32=false) {
       const bit=label.slice(1);
       const on=sources.some(p=>p.on);
       net.on=on;
+      if (on) trMask=(trMask | (1<<Number(bit)))>>>0;
       const h=gateHeight(sources.length);
       const merge=sources.length>1;
-      // Each bank emits at most one wire per parent bit. The white
+      // Merge all AND results and direct inputs for this parent. The white
       // clearance at crossings distinguishes them from junction dots.
       wires+='<g class="tr-bit" data-bit="'+bit+'" data-value="'+Number(on)+'">';
       for (const p of sources) {
         const bend=(start+trX-50)/2+(p.lane-(tracks.length-1)/2)*spacing;
         const path='M'+start+' '+p.y+' H'+bend+' V'+p.end+' H'+(trX-50);
-        wires+='<g data-source="'+p.source+'" data-subtr="'+p.bank+'">'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
+        const pathType=p.bank===undefined ? ' data-direct="true"' :
+          ' data-subtr="'+p.bank+'" data-fire="'+p.fire+'"';
+        wires+='<g data-source="'+p.source+'"'+pathType+'>'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
           '<path d="'+path+'" fill="none" stroke="white" stroke-width="6"/>'+
           wire(path+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
       }
@@ -336,23 +340,25 @@ function diagram(model, expr, interactive=false, per32=false) {
       const start=y-62;
       let input=0;
       for (const [key,slot] of slots) if (active.has(key)) input|=1<<slot;
-      const mask=table[input];
-      trMask=(trMask | mask)>>>0;
+      const fired=table[input];
       y+=18;
-      for (const [label,terms] of outputs) {
-        // Expand each table output inside its frame. Only contributions
-        // from different tables still need an OR on the way to TR.
-        const pos=place(terms.length===1 ? terms[0] : {op:"|",children:terms,label});
-        const on=!!(mask & (1<<Number(label.slice(1))));
-        nets.get(label).sources.push({...pos,on,bank,source:terms.map(t=>t.label).join(" ")});
-      }
+      outputs.forEach(({label,term},fire)=>{
+        const pos=place(term);
+        const on=!!(fired & (1<<fire));
+        nodes+=text(left+283,pos.y-8,"Fire["+fire+"]",12,on?green:"#126a79");
+        nets.get(label).sources.push({...pos,on,bank,fire,source:term.label});
+      });
       const title="Front LUT · SubTR "+bank+" · "+slots.size+"/8 inputs · 256 × 32 bit";
-      const detail=text(left+30,start+45,"Input "+hex(input,2)+"   →   Mask "+hex(mask,8),13,"#126a79","start");
+      const detail=text(left+30,start+45,"Input "+hex(input,2)+"   →   Fire "+hex(fired,8),13,"#126a79","start");
       frame("front",left+16,start,left+frontWidth,y-14,title,detail);
       y+=64;
     }
+    if (plan.direct.length && plan.blocks.length) y-=30;
+    for (const {label,term} of plan.direct) {
+      nets.get(label).sources.push({...place(term),source:term.label});
+    }
     const span=(plan.pins.length+unused.length-1)*pitch;
-    const base=Math.max(y-78,top+110+span);
+    const base=Math.max(y-(plan.direct.length?14:78),top+110+span);
     y=(top+base-span)/2+12;
     diagramBottom=base+18;
   }
@@ -391,7 +397,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
   const topLabel=split ? text(166,29,"Per32  ·  Indexed Mark",13,ink,"start")+
-    text(left+frontWidth+14,29,"TR = "+hex(trMask,8),13,ink,"start")+
+    text(Math.max(330,left+frontWidth+14),29,"TR = "+hex(trMask,8),13,ink,"start")+
     text(pinX-46,29,"Finish  ·  after all FEMs",13,"#6846a0","start") :
     plan ? text(166,29,"Per32  ·  Parent only",13,ink,"start") :
     rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";

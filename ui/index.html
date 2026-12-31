@@ -126,7 +126,7 @@ select{max-width:100%}
 <strong style="color:#17593e"><span>●</span> high</strong>
 <strong style="color:#606566"><span>○</span> low</strong></div>
 <p data-en="Every input in a subgroup must be active (AND). Any active input in a group is enough (OR).">同じサブグループは全入力が必要（AND）。同じグループ内ではいずれかの入力が成立すれば通過（OR）。</p>
-<p class="per32-note" data-en="Per32 shows one time bin after offset and window processing. Identical signals toggle together. The front LUT masks are ORed into TR before the parent expression is evaluated.">Per32 は時刻補正と窓処理後の 1 ビンを表示します。同じ信号は連動します。各前段 LUT の出力を OR して TR を作り、親式を評価します。</p>
+<p class="per32-note" data-en="Per32 shows one time bin after offset and window processing. Identical signals toggle together. Each front LUT reports which AND terms fired. Their outputs and direct inputs are ORed by group into TR.">Per32 は時刻補正と窓処理後の 1 ビンを表示します。同じ信号は連動します。前段 LUT は各 AND の成立を返します。各 AND の出力と直接入力をグループごとに OR して TR を作り、親式を評価します。</p>
 </section>
 </div></div>
 </main>

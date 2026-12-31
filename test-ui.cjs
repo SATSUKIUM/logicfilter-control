@@ -62,7 +62,7 @@ for(const i of [1,2,3,4,5,6,0]){
   }));
 }
 await p.check('#per32');
-// Check actual geometry, including which OR gates are inside the bank.
+// Check the actual SVG geometry. No group OR belongs in a front LUT.
 const checkFronts=async expected=>{
   const inside=await p.locator("#canvas svg").evaluate(svg=>{
     const frames=[...svg.querySelectorAll(".lut-front rect")].map(el=>el.getBoundingClientRect());
@@ -75,14 +75,14 @@ const checkFronts=async expected=>{
   assert.deepEqual(inside,expected);
 };
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
-await checkFronts([["AND","AND","G0","G0-0","G0-1","G1","OR","OR"]]);
-assert.match(await p.textContent(".lut-front"),/6\/8 inputs/);
-assert.match(await p.textContent(".lut-front"),/Input 0x13.*Mask 0x00000003/);
-assert.deepEqual(await p.locator('.slot').allTextContents(),["bit 0","bit 1","bit 2","bit 3","bit 4","bit 5"]);
+await checkFronts([["AND","AND","Fire[0]","Fire[1]","G0-0","G0-1"]]);
+assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
+assert.match(await p.textContent(".lut-front"),/Input 0x03.*Fire 0x00000001/);
+assert.deepEqual(await p.locator('.slot').allTextContents(),["bit 0","bit 1","bit 2","bit 3"]);
 assert(await p.locator(".tr-bit path").evaluateAll(paths=>
   paths.length>0 && paths.every(el=>/^[MHV0-9. -]+$/.test(el.getAttribute("d")))));
-assert.deepEqual(await signalNames(0),["G0-0 G0-1"]);
-assert.deepEqual(await signalNames(1),["E F"]);
+assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
+assert.deepEqual(await signalNames(1),["E","F"]);
 assert.equal(await p.locator('#canvas text').filter({hasText:/^OR$/}).count(),2);
 // Check both intermediate TR bits and the final result for every input.
 async function checkTruth(inputs, secondGroup, final){
@@ -91,34 +91,37 @@ async function checkTruth(inputs, secondGroup, final){
     for(let i=0;i<count;i++) if(mask & (1<<i))
       document.querySelector('[data-input="'+i+'"]').dispatchEvent(new MouseEvent("click",{bubbles:true}));
     const bits=Array.from(document.querySelectorAll(".tr-bit"),n=>n.dataset.value);
-    return [...bits,document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
+    const front=document.querySelector(".lut-front").textContent.match(/Input (0x[0-9A-F]+).*Fire (0x[0-9A-F]+)/);
+    return [Number(front[1]),Number(front[2]),...bits,document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
   }),inputs);
   for(const [mask,value] of outputs.entries()){
     const g0=(mask&3)===3 || (mask&12)===12;
     const g1=secondGroup(mask);
-    assert.deepEqual(value,[g0,g1,final(g0,g1)].map(v=>v?"1":"0"),"Per32 inputs "+mask);
+    const fire=Number((mask&3)===3)+2*Number((mask&12)===12);
+    assert.deepEqual(value,[mask&15,fire,...[g0,g1,final(g0,g1)].map(v=>v?"1":"0")],"Per32 inputs "+mask);
   }
 }
 await checkTruth(6,mask=>!!(mask&48),(a,b)=>a&&b);
 await p.selectOption('#example',{index:1});
 await p.check('#per32');
-await checkFronts([["G2","OR"]]);
-assert.match(await p.textContent(".lut-front"),/5\/8 inputs/);
+await checkFronts([]);
+assert.equal(await p.locator("[data-direct]").count(),5);
 await p.selectOption('#example',{index:2});
 await p.check('#per32');
-await checkFronts([["AND","G0","G0-0","G1","OR","OR"]]);
-assert.deepEqual(await signalNames(0),["G0-0 C"]);
+await checkFronts([["AND","Fire[0]","G0-0"]]);
+assert.deepEqual(await signalNames(0),["G0-0","C"]);
 await p.fill('#signals','(0-0 1 0 0) (0-0 1 1 0) (0-1 1 2 0) (0-1 1 3 0) (1 1 4 0) (2 1 5 0)');
-await checkFronts([["AND","AND","G0","G0-0","G0-1","OR"]]);
-assert.deepEqual(await signalNames(0),["G0-0 G0-1"]);
+await checkFronts([["AND","AND","Fire[0]","Fire[1]","G0-0","G0-1"]]);
+assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
 await p.selectOption('#example',{index:5});
 assert(await p.isChecked('#per32'));
-await checkFronts([["AND","AND","G0","G0-0","G0-1","OR"]]);
-assert.match(await p.textContent(".lut-front"),/5\/8 inputs/);
+await checkFronts([["AND","AND","Fire[0]","Fire[1]","G0-0","G0-1"]]);
+assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
 assert.equal(await p.locator('.lut-parent').count(),1);
 const sources=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-subtr]').evaluateAll(nodes=>nodes.map(n=>n.dataset.subtr));
-assert.deepEqual(await sources(0),["0"]);
-assert.deepEqual(await sources(1),["0"]);
+assert.deepEqual(await sources(0),["0","0"]);
+assert.deepEqual(await sources(1),[]);
+assert.equal(await p.locator('.tr-bit[data-bit="1"] [data-direct]').count(),1);
 const diagram=await p.textContent("#canvas");
 assert.match(diagram,/Front LUT/);
 assert.match(diagram,/Parent LUT/);
@@ -144,9 +147,10 @@ await checkTruth(5,mask=>!!(mask&16),(a,b)=>a&&!b);
 // Example 7 duplicates ch 4 in both banks. One click changes both inputs.
 await p.selectOption('#example',{index:6});
 assert(await p.isChecked('#per32'));
-await checkFronts([["AND","G0-0"],["AND","G0-1"]]);
+await checkFronts([["AND","Fire[0]","G0-0"],["AND","Fire[0]","G0-1"]]);
 assert.deepEqual(await sources(0),["0","1"]);
-assert.deepEqual(await sources(1),["0"]);
+assert.deepEqual(await sources(1),[]);
+assert.equal(await p.locator('.tr-bit[data-bit="1"] [data-direct]').count(),1);
 assert.equal(await p.locator('#canvas text').filter({hasText:/^OR$/}).count(),1);
 const shared=p.locator('[data-key="1/4/0"]');
 assert.equal(await shared.count(),2);
@@ -163,7 +167,7 @@ await p.fill('#expr','31');
 await p.fill('#signals','(31-0 1 0 -1) (31-0 1 0 -1) (31-0 1 0 1)');
 assert.equal(await p.locator('.slot').count(),2);
 await p.click('#all');
-assert.match(await p.textContent('#canvas'),/TR = 0x80000000.*Mask 0x80000000.*TRIG = 1/);
+assert.match(await p.textContent('#canvas'),/TR = 0x80000000.*Fire 0x00000001.*TRIG = 1/);
 await p.selectOption('#example',{index:4});
 await p.check('#per32');
 assert.match(await p.innerText('#message'),/8入力/);
