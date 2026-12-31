@@ -456,7 +456,7 @@ function render() {
   // Keep the register outside the circuit. Order from MSB to LSB on every screen.
   $("register").hidden=!bits;
   $("registerBits").innerHTML=bits ? bits.map((on,i)=>
-    '<span class="register-bit'+(on?" high":"")+'" data-bit="'+i+'"><span>G'+i+'</span><b>'+Number(on)+'</b></span>'
+    '<b class="register-bit'+(on?" high":"")+'" data-bit="'+i+'" aria-label="G'+i+' '+Number(on)+'">'+Number(on)+'</b>'
   ).reverse().join("") : "";
 }
 function update(initial=[]) {

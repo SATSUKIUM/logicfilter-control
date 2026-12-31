@@ -138,7 +138,7 @@ async function checkTruth(inputs, secondGroup, final){
       document.querySelector('[data-input="'+i+'"]').dispatchEvent(new MouseEvent("click",{bubbles:true}));
     const bits=Array.from(document.querySelectorAll(".tr-bit"),n=>n.dataset.value);
     const front=document.querySelector(".lut-front").dataset;
-    const shown=[...document.querySelectorAll(".register-bit b")].reverse().map(el=>el.textContent);
+    const shown=[...document.querySelectorAll(".register-bit")].reverse().map(el=>el.textContent);
     return [Number(front.inputBits),Number(front.fired),...bits,shown.join(""),document.querySelector("#canvas").textContent.match(/TRIG = ([01])/)[1]];
   }),inputs);
   for(const [mask,value] of outputs.entries()){
@@ -216,10 +216,10 @@ async function checkOutput(mask,trigger){
     bits.reduce((m,b)=>m+Number(b.dataset.value)*2**Number(b.dataset.bit),0));
   assert.equal(value,mask);
   const cells=await p.locator('#register .register-bit').evaluateAll(els=>els.map(el=>
-    [el.firstElementChild.textContent,el.lastElementChild.textContent,el.classList.contains("high")]));
+    [Number(el.dataset.bit),el.textContent,el.classList.contains("high")]));
   assert.deepEqual(cells,Array.from({length:32},(_,i)=>{
     const bit=31-i, on=(mask>>>bit)&1;
-    return ["G"+bit,String(on),!!on];
+    return [bit,String(on),!!on];
   }));
   assert((await p.textContent('#canvas')).includes('TRIG = '+trigger));
 }
@@ -358,16 +358,19 @@ await p.reload();
 assert.equal(await p.locator('#names option').count(),defaults+1);
 assert.equal(await p.evaluate(()=>localStorage.getItem('logicfilter:English test')),null);
 await p.check('#per32');
-for(const width of [1230,900,390,320]){
+assert.equal(await p.textContent('#registerTitle'),'uint32_t* TimeRegion');
+assert.deepEqual(await p.locator('#register > span').allTextContents(),['G31','G0']);
+for(const width of [1480,1230,900,390,320]){
  await p.setViewportSize({width,height:900});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert(await p.locator('#registerBits').evaluate(grid=>{
    const cells=[...grid.querySelectorAll('b')];
    const boxes=cells.map(cell=>cell.getBoundingClientRect());
    return cells.length===32 && cells.every((cell,i)=>{
-     const box=boxes[i],label=cell.previousElementSibling.getBoundingClientRect();
+     const box=boxes[i],style=getComputedStyle(cell);
      return box.top===boxes[0].top && (!i || box.left===boxes[i-1].right) &&
-       getComputedStyle(cell).borderRadius==="0px" && label.bottom<=box.top &&
+       style.borderRadius==="0px" &&
+       style.borderLeftWidth===([8,16,24].includes(i)?"3px":"1px") &&
        /^[01]$/.test(cell.textContent) && box.left>=0 && box.right<=innerWidth;
    });
  }));

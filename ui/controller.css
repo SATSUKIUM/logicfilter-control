@@ -43,37 +43,33 @@ button:enabled:active,button.pressed{filter:brightness(.83);box-shadow:inset 0 0
 #confirmDelete{background:#963d21;color:white;border:none}
 
 #register:not([hidden]){
-  display:flex;
-  align-items:flex-end;
-  gap:10px;
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:baseline;
+  row-gap:4px;
   margin:14px 0;
+  font:600 12px/1.5 ui-monospace,monospace;
 }
-#registerTitle{line-height:30px}
+#registerTitle{font-size:14px}
+#register>span:last-of-type{text-align:right}
 #registerBits{
+  grid-column:1/-1;
   container-type:inline-size;
-  flex:1;
   display:grid;
   grid-template-columns:repeat(32,minmax(0,1fr));
 }
 .register-bit{
   text-align:center;
   color:#525858;
-  font:600 clamp(10px,1.3cqi,12px)/1.5 ui-monospace,monospace;
-}
-.register-bit>span{display:flex;justify-content:center;margin-bottom:3px}
-.register-bit b{
-  display:block;
   font-size:clamp(9px,3.5cqi,16px);
   line-height:28px;
   background:#f7f9f8;
   border:1px solid #929896;
   border-right:0;
 }
-.register-bit:last-child b{border-right:1px solid #929896}
-.register-bit.high b{color:#17593e;background:#d4f1df}
-@container (max-width:760px){
-  .register-bit:not(:first-child):not(:nth-child(4n))>span{visibility:hidden}
-}
+.register-bit:nth-child(8n+9){border-left:3px solid #42413f}
+.register-bit:last-child{border-right:1px solid #929896}
+.register-bit.high{color:#17593e;background:#d4f1df}
 @media print{
   #viewer:has(#per32:checked) :is(.diagram-tools,#result>p,#result>.bar:first-child){display:none}
   #viewer:has(#per32:checked) #result{margin:0;border:none}
