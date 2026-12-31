@@ -245,9 +245,9 @@ function diagram(model, expr, decimal=false, per32=false) {
         '<circle cx="31" cy="'+y+'" r="5" stroke="'+color+'" fill="'+(on?green:"white")+'"/>'+
         text(52+aliasWidth/2,y+5,n.label,14,color)+text(74+aliasWidth,y+5,entry(n),13,ink,"start")+'</g>';
       if (n.slot!==undefined) {
-        nodes+='<g class="slot" data-slot="'+n.slot+'"><rect x="'+(left+29)+'" y="'+(y-12)+
-          '" width="48" height="24" rx="5" fill="'+(on?"#d4f1df":"#fff")+'" stroke="#126a79"/>'+
-          text(left+53,y+4,"bit "+n.slot,12,"#126a79")+'</g>';
+        // The first straight segment inside the LUT runs from left+16 to at least left+84.
+        nodes+='<text class="slot" data-slot="'+n.slot+'" x="'+(left+50)+'" y="'+(y-7)+
+          '" text-anchor="middle" font-size="12" fill="#126a79">bit '+n.slot+'</text>';
       }
       y+=49;
       return {x:left,y:y-49,on};

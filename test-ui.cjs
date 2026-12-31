@@ -92,6 +92,20 @@ const checkFronts=async expected=>{
     }).map(el=>el.textContent).sort());
   });
   assert.deepEqual(inside,expected);
+  // Each slot is plain text just above the horizontal input wire.
+  assert(await p.locator("#canvas svg").evaluate(svg=>{
+    const wires=[...svg.querySelectorAll(":scope > path")];
+    return [...svg.querySelectorAll(".slot")].every(slot=>{
+      const r=slot.getBBox();
+      return slot.matches("text") && wires.some(wire=>{
+        const start=wire.getPointAtLength(0);
+        const gap=start.y-r.y-r.height;
+        if(gap<2 || gap>9 || start.x>=r.x) return false;
+        const end=wire.getPointAtLength(r.x+r.width-start.x);
+        return end.y===start.y && Math.abs(end.x-r.x-r.width)<0.1;
+      });
+    });
+  }));
 };
 // Every group wire, including a repeated reference, joins the parent
 // expression at the frame edge without an intermediate group node.
