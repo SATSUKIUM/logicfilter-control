@@ -41,12 +41,11 @@ th,td{border:1px solid #ced3d1;text-align:center;padding:3px 6px}
 th{background:#f3f5f4}
 #formula{flex:1 1 220px}
 .lut-mode{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
-#viewer:not(:has(#per32:checked)) .per32-note{display:none}
 .lut-mode input{width:auto;margin:0;accent-color:#17593e}
 .diagram-tools{margin-top:8px;gap:14px}
 @media screen{
-  .workspace:has(#wide:checked):has(#result:not([hidden])){display:block}
-  .workspace:has(#wide:checked):has(#result:not([hidden])) #control{display:none}
+  .workspace:has(#wide:checked){grid-template-columns:minmax(0,1fr)}
+  #viewer:has(#wide:checked){order:-1}
   #viewer:has(#wide:checked) #canvas{overflow-x:auto}
   #viewer:has(#wide:checked) svg{min-width:1100px;max-width:none}
 }
@@ -131,7 +130,7 @@ select{max-width:100%}
 <strong style="color:#17593e"><span>●</span> high</strong>
 <strong style="color:#606566"><span>○</span> low</strong></div>
 <p data-en="Every input in a subgroup must be active (AND). Any active input in a group is enough (OR).">同じサブグループは全入力が必要（AND）。同じグループ内ではいずれかの入力が成立すれば通過（OR）。</p>
-<p class="per32-note" data-en="Per32 shows one time bin after offset and window processing. Identical signals toggle together. Each front LUT reports which AND terms fired. Their outputs and direct inputs are ORed by group into TimeRegion.">Per32 は時刻補正と窓処理後の 1 ビンを表示します。同じ信号は連動します。前段 LUT は各 AND の成立を返します。各 AND の出力と直接入力をグループごとに OR して TimeRegion を作り、親式を評価します。</p>
+<!-- <p class="per32-note" data-en="Per32 shows one time bin after offset and window processing. Identical signals toggle together. Each front LUT reports which AND terms fired. Their outputs and direct inputs are ORed by group into TimeRegion.">Per32 は時刻補正と窓処理後の 1 ビンを表示します。同じ信号は連動します。前段 LUT は各 AND の成立を返します。各 AND の出力と直接入力をグループごとに OR して TimeRegion を作り、親式を評価します。</p> -->
 </section>
 </div></div>
 </main>
