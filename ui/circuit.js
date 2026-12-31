@@ -197,7 +197,9 @@ function diagram(model, expr, interactive=false, per32=false) {
   const aliasWidth=split ? (plan.labelLength-1)*12 : 0;
   const left = Math.max(278,...rows.map(r=>Math.max(r.entry.length,r.decimal.length)*8.5+80))+aliasWidth;
   // Each group has one TR bit, even when the parent expression reads it twice.
-  const nets=new Map(), pitch=split?Math.max(76,12*(plan.maxSources-1)+20):76;
+  const nets=new Map();
+  const mergeGroups=split && plan.maxSources>1;
+  const pitch=mergeGroups ? Math.max(72,12*(plan.maxSources-1)+24) : 56;
   if (split) {
     for (const label of [...plan.pins,...unused.map(g=>g.label)]) {
       if (!nets.has(label)) nets.set(label,{sources:[],pins:[]});
@@ -205,11 +207,21 @@ function diagram(model, expr, interactive=false, per32=false) {
     plan.pins.forEach((label,i)=>nets.get(label).pins.push(i));
   }
   const forks=[...nets.values()].filter(net=>net.pins.length>1).length;
-  const frontWidth=plan?.blocks?.length ? 368 : 0;
-  const x=d=>split && d>2 ? pinX+138*(d-2) : left+138*d;
+  const frontWidth=plan?.blocks?.length ? 268 : 0;
+  const maskX=Math.max(330,left+frontWidth+14);
+  // Depth 2 ends at the group wire. Only actual parent gates need columns.
+  const parentStep=116;
+  const gateSpan=split ? Math.max(0,root.depth-3)*parentStep : 0;
+  const parentWidth=Math.max(182,gateSpan+132);
+  const x=d=>split && d>2 ? pinX+(parentWidth-gateSpan)/2+(d-3)*parentStep : left+138*d;
   const ink = "#2e2d2c", green = "#17593e";
   let y=plan?122:86, wires="", nodes="", index=0;
   let inParent=false, frames="", diagramBottom=0;
+  let parentTop=Infinity, parentBottom=-Infinity;
+  function includeParentRow(center,halfHeight) {
+    parentTop=Math.min(parentTop,center-halfHeight);
+    parentBottom=Math.max(parentBottom,center+halfHeight);
+  }
   const text=(a,b,t,size=13,color=ink,anchor="middle") =>
     '<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" font-size="'+size+'" fill="'+color+'">'+t+'</text>';
   const gateHeight=count=>Math.max(22,(count-1)*6);
@@ -218,6 +230,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     if (inParent && n.label) {
       // The group is already labeled at its source. Continue its wire
       // from the frame edge directly into the parent expression.
+      includeParentRow(y,0);
       const pin={x:pinX,y,on:nets.get(n.label).on};
       y+=pitch;
       return pin;
@@ -241,9 +254,10 @@ function diagram(model, expr, interactive=false, per32=false) {
     const on=n.op==="!"?!inputs[0].on:n.op==="&"?inputs.every(c=>c.on):inputs.some(c=>c.on);
     const pass=inputs.length===1 && n.op!=="!";
     const h=gateHeight(inputs.length);
+    if (inParent) includeParentRow(b,n.op==="!" ? 23 : h);
     inputs.forEach((p,i)=>{
       const dy=inputOffset(i,inputs.length,h);
-      const bend=a-82+Math.abs(dy)*46/h;
+      const bend=inParent ? Math.max(a-66,(p.x+a-36)/2) : a-82+Math.abs(dy)*46/h;
       wires+='<path d="M'+p.x+' '+p.y+' H'+bend+' V'+(b+dy)+' H'+(a-20)+'" stroke="'+(p.on?green:"#b8bdbd")+'" stroke-width="'+(p.on?2.8:1.7)+'" fill="none"/>';
     });
     return gate(n,a,b,h,pass,on);
@@ -283,8 +297,10 @@ function diagram(model, expr, interactive=false, per32=false) {
       p.lane=lane;
     }
     const start=left+frontWidth+12;
-    const trX=start+Math.max(92,64+12*tracks.length)+(plan.maxSources>1?60:0);
-    const pinX=trX+122+forks*12;
+    const trX=start+Math.max(74,58+12*tracks.length)+(mergeGroups?40:0);
+    const labelX=trX+(mergeGroups?54:12);
+    const branchX=labelX+28;
+    const pinX=Math.max(branchX+16+forks*12,maskX+134);
     const spacing=Math.min(22,(trX-60-start)/tracks.length);
     let fork=0;
     for (const [label,net] of nets) {
@@ -308,11 +324,11 @@ function diagram(model, expr, interactive=false, per32=false) {
           wire(path+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
       }
       if (merge) gate({op:"|",label},trX,cy,h,false,on);
-      else nodes+=text(trX+74,cy-9,label,14,on?green:ink);
+      else nodes+=text(labelX,cy-9,label,14,on?green:ink);
       wires+=wire('M'+(trX+36)+' '+cy+' H'+pinX,on);
       if (!pins.length) nodes+=text(pinX+10,cy+5,"Unused",13,"#963d21","start");
       if (pins.length>1) {
-        const branch=trX+110+12*fork++;
+        const branch=branchX+12*fork++;
         const last=firstY+pins.at(-1)*pitch;
         wires+=wire('M'+branch+' '+cy+' V'+last,on);
         for (const i of pins) {
@@ -330,7 +346,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     frames+='<g class="lut-'+kind+'"><rect x="'+a+'" y="'+b+'" width="'+(right-a)+'" height="'+(bottom-b)+
       '" rx="12" fill="'+(front?"#f1fafb":"#f8f5fd")+'" stroke="'+color+
       '" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/>'+
-      text(a+14,b+23,label,14,color,"start")+detail+'</g>';
+      (split && !front ? text((a+right)/2,b+23,label,14,color) : text(a+14,b+23,label,14,color,"start"))+detail+'</g>';
   }
   const hex=(n,width)=>"0x"+n.toString(16).toUpperCase().padStart(width,"0");
   let trMask=0;
@@ -347,7 +363,7 @@ function diagram(model, expr, interactive=false, per32=false) {
         const on=!!(fired & (1<<fire));
         nets.get(label).sources.push({...pos,on,bank,fire,source:term.label});
       });
-      const title="Front LUT · SubTR "+bank+" · "+slots.size+"/8 inputs · 256 × 32 bit";
+      const title="Front LUT · SubTR "+bank+" · "+slots.size+"/8 inputs";
       const detail=text(left+30,start+45,"Input "+hex(input,2)+"   →   Fire "+hex(fired,8),13,"#126a79","start");
       frame("front",left+16,start,left+frontWidth,y-14,title,detail);
       y+=64;
@@ -358,27 +374,34 @@ function diagram(model, expr, interactive=false, per32=false) {
     }
     const span=(plan.pins.length+unused.length-1)*pitch;
     const base=Math.max(y-(plan.direct.length?14:78),top+110+span);
-    y=(top+base-span)/2+12;
+    y=(top+base-span)/2+10;
     diagramBottom=base+18;
   }
   const pinX=split?drawTR(y):0;
-  const parentRight=split ? Math.max(x(root.depth)+61,pinX+168) : x(root.depth)+60;
-  const trigX=plan ? parentRight+152 : x(root.depth)+165;
+  const parentRight=split ? pinX+parentWidth : x(root.depth)+60;
+  const trigX=split ? parentRight+138 : plan ? parentRight+152 : x(root.depth)+165;
   const width = trigX+140;
-  const parentTop=y-62;
+  if (!split) parentTop=y-62;
   inParent=split;
   const out=place(root), color=out.on?green:"#42413f";
   if (plan) {
     const label=plan.span<=8 ? "Parent LUT · "+(2**plan.span)+" × 1 bit" :
       "Parent LUTs + combine";
-    const lastPin=y-(split?pitch:49);
-    frame("parent",split?pinX:5,parentTop,parentRight,lastPin+35,label);
+    // Fit the frame to the wires and gate outlines, with room for the title.
+    frame("parent",split?pinX:5,split?parentTop-42:parentTop,parentRight,
+      split?parentBottom+16:y-14,label);
   }
   nodes+='<path stroke="'+color+'" stroke-width="3" d="M'+out.x+' '+out.y+' H'+(trigX-52)+'"/>'+
     '<rect x="'+(trigX-52)+'" y="'+(out.y-18)+'" width="104" height="36" rx="7" fill="'+color+'"/>'+
     text(trigX,out.y+5,"TRIG = "+Number(out.on),14,"white");
   // Keep the expanded expression in the output column, clear of the wires.
-  const lines=formatExpression("OUT = "+formula(root),true,31);
+  const expanded="OUT = "+formula(root);
+  // Balance short two-line expressions instead of leaving a single operand.
+  let lines=formatExpression(expanded,true,31);
+  if (split && lines.length===2) {
+    const balanced=formatExpression(expanded,true,Math.ceil(expanded.length/2));
+    if (balanced.length===2) lines=balanced;
+  }
   nodes += '<g class="output-formula">' + lines.map((part,i) =>
     text(trigX,out.y+46+i*32,part,13,ink)
   ).join(" ") + "</g>";
@@ -396,7 +419,8 @@ function diagram(model, expr, interactive=false, per32=false) {
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
   const topLabel=split ? text(166,29,"Per32  ·  Indexed Mark",13,ink,"start")+
-    text(Math.max(330,left+frontWidth+14),29,"TR = "+hex(trMask,8),13,ink,"start")+
+    (frontWidth ? text(left+(frontWidth+16)/2,29,"256 × 32 bit per front LUT",13,"#126a79") : "")+
+    text(maskX,29,"TR = "+hex(trMask,8),13,ink,"start")+
     text(pinX+10,29,"Finish  ·  after all FEMs",13,"#6846a0","start") :
     plan ? text(166,29,"Per32  ·  Parent only",13,ink,"start") :
     rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";

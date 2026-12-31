@@ -88,7 +88,35 @@ const checkConnections=async count=>{
   assert.equal(incoming.length,count);
   assert.deepEqual(outgoing,incoming);
 };
+// Bound the parent frame by visible gates and wires, not removed input nodes.
+async function checkLayout(expectedGates){
+  const layout=await p.locator("#canvas svg").evaluate(svg=>{
+    const box=el=>el.getBoundingClientRect();
+    const scale=box(svg).width/svg.viewBox.baseVal.width;
+    const parent=box(svg.querySelector(".lut-parent rect"));
+    const gates=[...svg.querySelectorAll(":scope > g[transform] > path")].map(box)
+      .filter(g=>g.left>=parent.left);
+    const wires=[...svg.querySelectorAll(":scope > path")].map(box)
+      .filter(w=>w.left>=parent.left-0.1 && w.right<=parent.right);
+    const content=[...gates,...wires];
+    const left=Math.min(...gates.map(g=>g.left))-parent.left;
+    const right=parent.right-Math.max(...gates.map(g=>g.right));
+    const top=Math.min(...content.map(g=>g.top))-box(svg.querySelector(".lut-parent text")).bottom;
+    const bottom=parent.bottom-Math.max(...content.map(g=>g.bottom));
+    const headings=[...svg.querySelectorAll(":scope > text")].map(box).filter(t=>t.bottom<box(svg).top+45*scale);
+    const fronts=[...svg.querySelectorAll(".lut-front")].every(frame=>{
+      const rect=box(frame.querySelector("rect"));
+      return rect.width<280*scale && [...frame.querySelectorAll("text")].every(label=>
+        box(label).left>rect.left && box(label).right<rect.right);
+    });
+    return {count:gates.length,fronts,balanced:Math.abs(left-right)<4*scale && Math.min(left,right)>15*scale,
+      fits:top>6*scale && top<24*scale && bottom>10*scale && bottom<24*scale,
+      spaced:headings.every((t,i)=>!i || t.left>headings[i-1].right+8*scale)};
+  });
+  assert.deepEqual(layout,{count:expectedGates,fronts:true,balanced:true,fits:true,spaced:true});
+}
 await checkConnections(2);
+await checkLayout(1);
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
 await checkFronts([["AND","AND","G0-0","G0-1"]]);
 assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
@@ -120,11 +148,13 @@ await checkTruth(6,mask=>!!(mask&48),(a,b)=>a&&b);
 await p.selectOption('#example',{index:1});
 await p.check('#per32');
 await checkFronts([]);
+await checkLayout(3);
 assert.equal(await p.locator("[data-direct]").count(),5);
 await p.selectOption('#example',{index:2});
 await p.check('#per32');
 await checkFronts([["AND","G0-0"]]);
 await checkConnections(4);
+await checkLayout(3);
 assert.deepEqual(await signalNames(0),["G0-0","C"]);
 await p.fill('#signals','(0-0 1 0 0) (0-0 1 1 0) (0-1 1 2 0) (0-1 1 3 0) (1 1 4 0) (2 1 5 0)');
 await checkFronts([["AND","AND","G0-0","G0-1"]]);
@@ -151,6 +181,7 @@ const groupLabels=await p.locator("#canvas svg").evaluate(svg=>{
 });
 assert(groupLabels);
 await checkConnections(2);
+await checkLayout(2);
 const diagram=await p.textContent("#canvas");
 assert.match(diagram,/Front LUT/);
 assert.match(diagram,/Parent LUT/);
@@ -200,6 +231,7 @@ assert.match(await p.textContent('#canvas'),/TR = 0x80000000.*Fire 0x00000001.*T
 await p.selectOption('#example',{index:4});
 await p.check('#per32');
 assert(await p.isEnabled('#save'));
+await checkLayout(4);
 await checkFronts(Array.from({length:5},(_,i)=>["AND","G"+i+"-0"]));
 for (const title of await p.locator('.lut-front').allTextContents())
   assert.match(title,/8\/8 inputs.*Input 0xFF.*Fire 0x00000001/);
