@@ -217,7 +217,7 @@ function diagram(model, expr, decimal=false, per32=false) {
   const gateSpan=split ? Math.max(0,root.depth-3)*parentStep : 0;
   const parentWidth=Math.max(182,gateSpan+132);
   const x=d=>split && d>2 ? pinX+(parentWidth-gateSpan)/2+(d-3)*parentStep : left+138*d;
-  const ink = "#2e2d2c", green = "#17593e";
+  const ink = "#2e2d2c", green = "#17593e", lutText = "#505050";
   let y=plan?122:86, wires="", nodes="", index=0;
   let inParent=false, frames="", diagramBottom=0;
   let parentTop=Infinity, parentBottom=-Infinity;
@@ -247,7 +247,7 @@ function diagram(model, expr, decimal=false, per32=false) {
       if (n.slot!==undefined) {
         // The first straight segment inside the LUT runs from left+16 to at least left+84.
         nodes+='<text class="slot" data-slot="'+n.slot+'" x="'+(left+50)+'" y="'+(y-7)+
-          '" text-anchor="middle" font-size="12" fill="#126a79">bit '+n.slot+'</text>';
+          '" text-anchor="middle" font-size="12" fill="'+lutText+'">bit '+n.slot+'</text>';
       }
       y+=49;
       return {x:left,y:y-49,on};
@@ -344,11 +344,10 @@ function diagram(model, expr, decimal=false, per32=false) {
     return pinX;
   }
   function frame(kind,a,b,right,bottom,label,attrs="") {
-    const front=kind==="front", color=front?"#126a79":"#6846a0";
     frames+='<g class="lut-'+kind+'"'+attrs+'><rect x="'+a+'" y="'+b+'" width="'+(right-a)+'" height="'+(bottom-b)+
-      '" rx="12" fill="'+(front?"#f1fafb":"#f8f5fd")+'" stroke="'+color+
-      '" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/>'+
-      text((a+right)/2,b+23,label,14,color)+'</g>';
+      '" rx="12" fill="#f7f7f7" stroke="#767676"'+
+      ' stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/>'+
+      text((a+right)/2,b+23,label,14,lutText)+'</g>';
   }
   if (split) {
     const top=y-62;
