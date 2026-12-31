@@ -27,21 +27,21 @@ assert.doesNotMatch(full.stdout,/stroke-dasharray/);
 const per32=draw("0 & !1",signals);
 assert.equal(per32.match(/class="lut-front"/g).length,1);
 assert.equal(per32.match(/stroke-dasharray/g).length,2);
-for (const part of ["SubTR 0","4/8 inputs","256 × 32 bit","Front LUT","Parent LUT · 4 × 1 bit","TR[0]","TR[1]",">NOT<","Indexed Mark","Finish","Fire 0x00000000","Fire[0]","Fire[1]"]) {
+for (const part of ["SubTR 0","4/8 inputs","256 × 32 bit","Front LUT","Parent LUT · 4 × 1 bit",">G0<",">G1<",">NOT<","Indexed Mark","Finish","Fire 0x00000000","Fire[0]","Fire[1]"]) {
   assert.ok(per32.includes(part),part);
 }
-assert.doesNotMatch(per32,/tr-mask|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+assert.doesNotMatch(per32,/TR\[|tr-mask|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
 assert.equal(per32.match(/>OR</g).length,1);
 const repeated=draw("0 | 0",signals);
 assert.equal(repeated.match(/>AND</g).length,2);
-assert.equal(repeated.match(/TR\[0\]/g).length,1);
+assert.equal(repeated.match(/>G0</g).length,3);
 assert.match(repeated,/>Unused</);
 assert.doesNotMatch(draw("0","(0 1 7 0)"),/>OR</);
 const five=draw("31","(31 1 0 0) (31 1 8 0) (31 1 16 0) (31 1 24 0) (31 1 32 0)");
 assert.doesNotMatch(five,/lut-front|data-subtr=|data-slot=/);
 assert.equal(five.match(/data-direct=/g).length,5);
 assert.equal(five.match(/>OR</g).length,1);
-assert.match(five,/TR\[31\]/);
+assert.equal(five.match(/>G31</g).length,2);
 assert.match(draw("RPN 0 8 &"),/Parent LUTs/);
 assert.doesNotMatch(draw("0"),/lut-front|tr-bit/);
 assert.doesNotMatch(draw("31","(31 1 255 0)"),/lut-front/);

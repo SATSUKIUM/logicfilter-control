@@ -122,6 +122,17 @@ const sources=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-subtr]').evaluat
 assert.deepEqual(await sources(0),["0","0"]);
 assert.deepEqual(await sources(1),[]);
 assert.equal(await p.locator('.tr-bit[data-bit="1"] [data-direct]').count(),1);
+// Example 6 has an OR for G0 and a single direct wire for G1.
+const groupLabels=await p.locator("#canvas svg").evaluate(svg=>{
+  const labels=[...svg.querySelectorAll("text")];
+  const positions=name=>labels.filter(el=>el.textContent===name)
+    .map(el=>({x:el.x.baseVal[0].value,y:el.y.baseVal[0].value}));
+  const [or]=positions("OR");
+  const [g0,pin0]=positions("G0"),[g1,pin1]=positions("G1");
+  return g0.x===or.x && g0.y<or.y && g0.x<pin0.x &&
+    or.x<g1.x && g1.x<pin1.x && g1.y<pin1.y;
+});
+assert(groupLabels);
 const diagram=await p.textContent("#canvas");
 assert.match(diagram,/Front LUT/);
 assert.match(diagram,/Parent LUT/);

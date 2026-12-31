@@ -307,8 +307,8 @@ function diagram(model, expr, interactive=false, per32=false) {
           '<path d="'+path+'" fill="none" stroke="white" stroke-width="6"/>'+
           wire(path+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
       }
-      if (merge) gate({op:"|"},trX,cy,h,false,on);
-      nodes+=text(trX+74,cy-9,'TR['+bit+']',14,on?green:ink);
+      if (merge) gate({op:"|",label},trX,cy,h,false,on);
+      else nodes+=text(trX+74,cy-9,label,14,on?green:ink);
       wires+=wire('M'+(trX+36)+' '+cy+' H'+(pins.length?pinX-30:pinX-58),on);
       if (!pins.length) nodes+=text(pinX-46,cy+5,"Unused",13,"#963d21","start");
       if (pins.length>1) {
