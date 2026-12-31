@@ -348,7 +348,7 @@ function diagram(model, expr, decimal=false, per32=false) {
     frames+='<g class="lut-'+kind+'"'+attrs+'><rect x="'+a+'" y="'+b+'" width="'+(right-a)+'" height="'+(bottom-b)+
       '" rx="12" fill="'+(front?"#f1fafb":"#f8f5fd")+'" stroke="'+color+
       '" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/>'+
-      (split && !front ? text((a+right)/2,b+23,label,14,color) : text(a+14,b+23,label,14,color,"start"))+'</g>';
+      text((a+right)/2,b+23,label,14,color)+'</g>';
   }
   if (split) {
     const top=y-62;
@@ -362,8 +362,7 @@ function diagram(model, expr, decimal=false, per32=false) {
         const on=!!(fired & (1<<fire));
         nets.get(label).sources.push({...pos,on,bank,fire,source:term.label});
       });
-      const title="Front LUT · SubTR "+bank+" · "+slots.size+"/8 inputs";
-      frame("front",left+16,start,left+frontWidth,y-14,title,
+      frame("front",left+16,start,left+frontWidth,y-14,"Front LUT",
         ' data-input-bits="'+input+'" data-fired="'+fired+'"');
       y+=64;
     }
@@ -386,8 +385,7 @@ function diagram(model, expr, decimal=false, per32=false) {
   inParent=split;
   const out=place(root), color=out.on?green:"#42413f";
   if (plan) {
-    const label=plan.span<=8 ? "Parent LUT · "+(2**plan.span)+" × 1 bit" :
-      "Parent LUTs + combine";
+    const label=plan.span<=8 ? "Parent LUT" : "Parent LUTs + combine";
     // Fit the frame to the wires and gate outlines, with room for the title.
     frame("parent",parentLeft,split?parentTop-42:parentTop,parentRight,
       split?parentBottom+16:y-14,label);

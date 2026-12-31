@@ -24,10 +24,13 @@ const draw=(expr,raw)=> {
   return result.stdout;
 };
 assert.doesNotMatch(full.stdout,/stroke-dasharray/);
+// Count distinct input bits in single-bank diagrams, including shared signals.
+const slotCount=svg=>new Set(Array.from(svg.matchAll(/data-slot="(\d+)"/g),m=>m[1])).size;
 const per32=draw("0 & !1",signals);
 assert.equal(per32.match(/class="lut-front"/g).length,1);
 assert.equal(per32.match(/stroke-dasharray/g).length,2);
-for (const part of ["SubTR 0","4/8 inputs","Front LUT","Parent LUT · 4 × 1 bit",">G0<",">G1<",">NOT<",">G0-0<",">G0-1<"]) {
+assert.equal(slotCount(per32),4);
+for (const part of [">Front LUT<",">Parent LUT<",">G0<",">G1<",">NOT<",">G0-0<",">G0-1<"]) {
   assert.ok(per32.includes(part),part);
 }
 assert.doesNotMatch(per32,/Input 0x|Fire 0x|Per32|Indexed Mark|Finish|TR =|256 × 32 bit|Fire\[|TR\[|tr-mask|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
@@ -47,26 +50,26 @@ assert.equal(five.match(/>G31</g).length,1);
 assert.match(draw("RPN 0 8 &"),/Parent LUTs/);
 assert.doesNotMatch(draw("0"),/lut-front|tr-bit/);
 assert.doesNotMatch(draw("31","(31 1 255 0)"),/lut-front/);
-assert.match(draw("0","(0-1 1 7 0) (0-1 1 8 0)"),/2\/8 inputs/);
+assert.equal(slotCount(draw("0","(0-1 1 7 0) (0-1 1 8 0)")),2);
 assert.doesNotMatch(draw("0","(0-1 1 0 0)"),/lut-front/);
 const mixed=draw("0 & 1","(0-0 1 0 0) (0-0 2 0 0) (0-1 1 1 0) (0-1 2 1 0) (1 1 2 0) (1 2 2 0)");
 assert.equal(mixed.match(/lut-front/g).length,1);
-assert.match(mixed,/4\/8 inputs/);
+assert.equal(slotCount(mixed),4);
 assert.equal(mixed.match(/>OR</g).length,2);
 // Direct inputs never consume slots, even when a signal also feeds an AND.
 const subgroup=(id,start,count)=>Array.from({length:count},(_,i)=>"(0-"+id+" "+(1+i%2)+" "+(start+i)+" 0)").join(" ");
 const eight=subgroup(0,0,5)+" "+subgroup(1,5,3);
 const packed=draw("0",eight+" (0 2 9 0)");
 assert.equal(packed.match(/lut-front/g).length,1);
-assert.match(packed,/8\/8 inputs/);
+assert.equal(slotCount(packed),8);
 assert.equal(packed.match(/data-direct=/g).length,1);
 assert.equal(draw("0",eight+" (0 1 0 0)").match(/lut-front/g).length,1);
 assert.equal(draw("0",eight+" "+subgroup(2,8,2)).match(/lut-front/g).length,2);
 const shared=draw("0",subgroup(0,0,5)+" "+subgroup(1,0,2)+" "+subgroup(1,5,3));
 assert.equal(shared.match(/lut-front/g).length,1);
-assert.match(shared,/8\/8 inputs/);
+assert.equal(slotCount(shared),8);
 assert.equal(draw("0",subgroup(0,0,5)+" "+subgroup(1,0,2).replace(" 0)"," 1)")+" "+subgroup(1,5,3)).match(/lut-front/g).length,2);
-assert.match(draw("0",subgroup(0,0,8)+" (0-0 1 0 0)"),/8\/8 inputs/);
+assert.equal(slotCount(draw("0",subgroup(0,0,8)+" (0-0 1 0 0)")),8);
 for (const [raw,message] of [[subgroup(0,0,9),/前段LUT/],["(0 1 256 0)",/255/]]) {
   const result=run("--per32","0","-s",raw);
   assert.equal(result.status,1);
