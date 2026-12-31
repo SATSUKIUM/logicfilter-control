@@ -27,8 +27,9 @@ function compile(raw, expression) {
     check(delta >= -2147483648 && delta <= 2147483647, tr("オフセットが範囲外です。","Offset out of range."));
     const address = number(fem);
     const dotted = [24,16,8,0].map(bits=>(address >>> bits) & 255).join(".");
-    const key = [address, number(ch), delta].join("/");
-    const row = {key, label:alias(rows.length), entry:"("+fields.join(" ")+")", decimal:"("+[id,dotted,ch,shift].join(" ")+")", depth:0};
+    const channel = number(ch);
+    const key = [address, channel, delta].join("/");
+    const row = {key, fem:address, ch:channel, delta, label:alias(rows.length), entry:"("+fields.join(" ")+")", decimal:"("+[id,dotted,ch,shift].join(" ")+")", depth:0};
     rows.push(row);
     if (!groups.has(g)) groups.set(g, new Map());
     const branches = groups.get(g), branch = s === undefined ? row : s;
@@ -121,8 +122,8 @@ function formatExpression(source,svg=false,limit=Infinity){
   }
   return lines;
 }
-// Draw the logical terms that set each TR bit. A subgroup AND and a
-// direct input are distinct sources even if the CPU folds them into one entry.
+// Mirror per32::Plan(pack=true). The controller has one common time window,
+// so (FEM, channel, signed offset) identifies a signal within this diagram.
 function per32Plan({root, rows, unused}) {
   const ids=[], groups=new Map();
   function visit(n) {
@@ -135,43 +136,53 @@ function per32Plan({root, rows, unused}) {
   const span=Math.max(...ids)-Math.min(...ids)+1;
   if (!rows.length) return {span};
 
-  const keys=[...new Set(rows.map(r=>r.key))];
-  const channel=k=>Number(k.split("/")[1]);
-  const fixed=new Set(keys.map(k=>k.split("/")[0])).size===1 &&
-    new Set(keys.map(channel)).size===keys.length && keys.every(k=>channel(k)<40);
-  const blocks=[], direct=[], subgroups=[];
-  let maxTerms=0;
+  // The first row of each term defines Config order, independent of which
+  // parents the expression reads, in which order, or how many times.
+  const order=new Map(rows.map((r,i)=>[r,i]));
+  const terms=[];
+  let labelLength=1;
   for (const group of groups.values()) {
-    maxTerms=Math.max(maxTerms,group.children.length);
     for (const term of group.children) {
-      const signals=term.children || [term];
-      const bank=fixed ? Math.floor(channel(signals[0].key)/8) : null;
-      if (signals.length===1) {
-        direct.push({label:group.label,term:signals[0],bank});
-        continue;
+      const inputs=term.children || [term];
+      const unique=new Map();
+      for (const row of inputs) {
+        check(row.ch<256,tr("Per32 のチャンネルは 0〜255 です。","Per32 channels must be 0–255."));
+        const prev=unique.get(row.key);
+        if (prev) prev.label+="/"+row.label;
+        else unique.set(row.key,{...row});
       }
-      const keys=new Set(signals.map(r=>r.key));
-      check(keys.size<=8,term.label+tr(" の AND は8入力を超えるため、前段LUTに収まりません。"," has more than 8 inputs and cannot fit in a front LUT."));
-      check(!fixed || signals.every(r=>Math.floor(channel(r.key)/8)===bank),
-        term.label+tr(" の AND は ch/8 の区画をまたぐため、1つの前段LUTに収まりません。"," crosses ch/8 banks and cannot fit in a single front LUT."));
-      subgroups.push({label:group.label,term,bank,keys});
+      check(unique.size<=8,term.label+tr(" の AND は8入力を超えるため、前段LUTに収まりません。"," has more than 8 inputs and cannot fit in a front LUT."));
+      const signals=[...unique.values()].sort((a,b)=>a.fem-b.fem || a.ch-b.ch || a.delta-b.delta);
+      for (const s of signals) labelLength=Math.max(labelLength,s.label.length);
+      terms.push({label:group.label,term,signals,first:order.get(inputs[0])});
     }
   }
-  // Keep hardware channel banks when defined. Otherwise illustrate a packing
-  // of whole ANDs, sharing identical (FEM, channel, offset) input bits.
-  if (!fixed) subgroups.sort((a,b)=>b.keys.size-a.keys.size);
-  for (const source of subgroups) {
-    const {bank,keys}=source;
-    let block=blocks.find(b=>fixed ? b.bank===bank : new Set([...b.keys,...keys]).size<=8);
+  terms.sort((a,b)=>b.signals.length-a.signals.length || a.first-b.first);
+  const blocks=[], counts=new Map();
+  let maxSources=0;
+  for (const {label,term,signals} of terms) {
+    let block=blocks.find(b=>b.slots.size+signals.filter(s=>!b.slots.has(s.key)).length<=8);
     if (!block) {
-      block={bank,terms:[],keys:new Set()};
+      block={bank:blocks.length,slots:new Map(),outputs:new Map(),table:new Uint32Array(256)};
       blocks.push(block);
     }
-    for (const k of keys) block.keys.add(k);
-    block.terms.push(source);
+    const {slots,outputs,table}=block;
+    let required=0;
+    for (const s of signals) {
+      if (!slots.has(s.key)) slots.set(s.key,slots.size);
+      s.slot=slots.get(s.key);
+      required|=1<<s.slot;
+    }
+    const parent=1<<Number(label.slice(1));
+    for (let x=0;x<256;x++) if ((x&required)===required) table[x]|=parent;
+    if (!outputs.has(label)) {
+      outputs.set(label,[]);
+      counts.set(label,(counts.get(label)||0)+1);
+      maxSources=Math.max(maxSources,counts.get(label));
+    }
+    outputs.get(label).push(signals.length===1 ? signals[0] : {...term,children:signals});
   }
-  if (fixed) blocks.sort((a,b)=>a.bank-b.bank);
-  return {span,fixed,blocks,direct,maxTerms,pins:ids.map(id=>"G"+id)};
+  return {span,blocks,labelLength,maxSources,pins:ids.map(id=>"G"+id)};
 }
 const active = new Set();
 let decimal = false;
@@ -179,11 +190,13 @@ function diagram(model, expr, interactive=false, per32=false) {
   const entry = row=>decimal ? row.decimal : row.entry;
   expr=expr.replace(/\d+/g, id=>"G"+Number(id));
   const {root, rows, unused} = model;
-  const left = Math.max(278,...rows.map(r=>Math.max(r.entry.length,r.decimal.length)*8.5+80));
-  const plan=per32 ? per32Plan(model) : null;
+  const plan=per32 ? (model.plan ??= per32Plan(model)) : null;
   const split=!!plan?.pins;
+  // A repeated signal in one AND has one bit and may have several aliases.
+  const aliasWidth=split ? (plan.labelLength-1)*12 : 0;
+  const left = Math.max(278,...rows.map(r=>Math.max(r.entry.length,r.decimal.length)*8.5+80))+aliasWidth;
   // Each group has one TR bit, even when the parent expression reads it twice.
-  const nets=new Map(), pitch=split?Math.max(76,12*(plan.maxTerms-1)+20):76;
+  const nets=new Map(), pitch=split?Math.max(76,12*(plan.maxSources-1)+20):76;
   if (split) {
     for (const label of [...plan.pins,...unused.map(g=>g.label)]) {
       if (!nets.has(label)) nets.set(label,{sources:[],pins:[]});
@@ -191,7 +204,7 @@ function diagram(model, expr, interactive=false, per32=false) {
     plan.pins.forEach((label,i)=>nets.get(label).pins.push(i));
   }
   const forks=[...nets.values()].filter(net=>net.pins.length>1).length;
-  const frontWidth=plan?.blocks?.length ? (plan.fixed?326:218) : 0;
+  const frontWidth=368;
   const x=d=>split && d>2 ? pinX+138*(d-2) : left+138*d;
   const ink = "#2e2d2c", green = "#17593e";
   let y=plan?122:86, wires="", nodes="", index=0;
@@ -213,12 +226,17 @@ function diagram(model, expr, interactive=false, per32=false) {
       nodes+='<g role="button" tabindex="0" aria-pressed="'+on+'" data-input="'+index+++'" data-key="'+n.key+'" style="cursor:pointer">'+
         '<rect x="14" y="'+(y-18)+'" width="'+(left-14)+'" height="36" rx="7" stroke="'+color+'" fill="'+(on?"#d4f1df":"#eeeeee")+'"/>'+
         '<circle cx="31" cy="'+y+'" r="5" stroke="'+color+'" fill="'+(on?green:"white")+'"/>'+
-        text(52,y+5,n.label,14,color)+text(74,y+5,entry(n),13,ink,"start")+'</g>';
+        text(52+aliasWidth/2,y+5,n.label,14,color)+text(74+aliasWidth,y+5,entry(n),13,ink,"start")+'</g>';
+      if (n.slot!==undefined) {
+        nodes+='<g class="slot" data-slot="'+n.slot+'"><rect x="'+(left+29)+'" y="'+(y-12)+
+          '" width="48" height="24" rx="5" fill="'+(on?"#d4f1df":"#fff")+'" stroke="#126a79"/>'+
+          text(left+53,y+4,"bit "+n.slot,12,"#126a79")+'</g>';
+      }
       y+=49;
       return {x:left,y:y-49,on};
     }
     const inputs=n.children.map(place);
-    const a=split && !inParent ? left+frontWidth/2+8 : x(n.depth), b=(inputs[0].y+inputs.at(-1).y)/2;
+    const a=split && !inParent ? left+(n.op==="&"?166:300) : x(n.depth), b=(inputs[0].y+inputs.at(-1).y)/2;
     const on=n.op==="!"?!inputs[0].on:n.op==="&"?inputs.every(c=>c.on):inputs.some(c=>c.on);
     const pass=inputs.length===1 && n.op!=="!";
     const h=gateHeight(inputs.length);
@@ -264,7 +282,7 @@ function diagram(model, expr, interactive=false, per32=false) {
       p.lane=lane;
     }
     const start=left+frontWidth+12;
-    const trX=start+Math.max(154,96+12*tracks.length);
+    const trX=start+Math.max(92,64+12*tracks.length)+(plan.maxSources>1?60:0);
     const pinX=trX+178+forks*12;
     const spacing=Math.min(22,(trX-60-start)/tracks.length);
     let fork=0;
@@ -275,14 +293,13 @@ function diagram(model, expr, interactive=false, per32=false) {
       net.on=on;
       const h=gateHeight(sources.length);
       const merge=sources.length>1;
-      // Route each subgroup or direct input to its own gate input. The white
+      // Each bank emits at most one wire per parent bit. The white
       // clearance at crossings distinguishes them from junction dots.
       wires+='<g class="tr-bit" data-bit="'+bit+'" data-value="'+Number(on)+'">';
       for (const p of sources) {
         const bend=(start+trX-50)/2+(p.lane-(tracks.length-1)/2)*spacing;
         const path='M'+start+' '+p.y+' H'+bend+' V'+p.end+' H'+(trX-50);
-        const bank=p.bank===null ? "" : ' data-subtr="'+p.bank+'"';
-        wires+='<g data-source="'+p.source+'"'+bank+'>'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
+        wires+='<g data-source="'+p.source+'" data-subtr="'+p.bank+'">'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
           '<path d="'+path+'" fill="none" stroke="white" stroke-width="6"/>'+
           wire(path+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
       }
@@ -304,31 +321,38 @@ function diagram(model, expr, interactive=false, per32=false) {
     }
     return pinX;
   }
-  function frame(kind,a,b,right,bottom,label) {
+  function frame(kind,a,b,right,bottom,label,detail="") {
     const front=kind==="front", color=front?"#126a79":"#6846a0";
     frames+='<g class="lut-'+kind+'"><rect x="'+a+'" y="'+b+'" width="'+(right-a)+'" height="'+(bottom-b)+
       '" rx="12" fill="'+(front?"#f1fafb":"#f8f5fd")+'" stroke="'+color+
       '" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/>'+
-      text(a+14,b+23,label,14,color,"start")+'</g>';
+      text(a+14,b+23,label,14,color,"start")+detail+'</g>';
   }
+  const hex=(n,width)=>"0x"+n.toString(16).toUpperCase().padStart(width,"0");
+  let trMask=0;
   if (split) {
     const top=y-62;
-    function connect({label,term,bank}) {
-      nets.get(label).sources.push({...place(term),bank,source:term.label});
-    }
-    for (const {bank,terms,keys} of plan.blocks) {
+    for (const {bank,slots,outputs,table} of plan.blocks) {
       const start=y-62;
-      terms.forEach(connect);
-      const detail=bank===null ? " · "+keys.size+"/8 inputs" : " · SubTR "+bank+" · ch "+(8*bank)+"–"+(8*bank+7)+" · 256 × 32 bit";
-      frame("front",left+16,start,left+frontWidth,y-14,"Front LUT"+detail);
+      let input=0;
+      for (const [key,slot] of slots) if (active.has(key)) input|=1<<slot;
+      const mask=table[input];
+      trMask=(trMask | mask)>>>0;
+      y+=18;
+      for (const [label,terms] of outputs) {
+        // Expand each table output inside its frame. Only contributions
+        // from different tables still need an OR on the way to TR.
+        const pos=place(terms.length===1 ? terms[0] : {op:"|",children:terms,label});
+        const on=!!(mask & (1<<Number(label.slice(1))));
+        nets.get(label).sources.push({...pos,on,bank,source:terms.map(t=>t.label).join(" ")});
+      }
+      const title="Front LUT · SubTR "+bank+" · "+slots.size+"/8 inputs · 256 × 32 bit";
+      const detail=text(left+30,start+45,"Input "+hex(input,2)+"   →   Mask "+hex(mask,8),13,"#126a79","start");
+      frame("front",left+16,start,left+frontWidth,y-14,title,detail);
       y+=64;
     }
-    // The OR gate collects all sources outside the front frames. Direct
-    // signals do not pass through a subgroup gate.
-    if (plan.direct.length && plan.blocks.length) y-=30;
-    plan.direct.forEach(connect);
     const span=(plan.pins.length+unused.length-1)*pitch;
-    const base=Math.max(y-(plan.direct.length?14:78),top+110+span);
+    const base=Math.max(y-78,top+110+span);
     y=(top+base-span)/2+12;
     diagramBottom=base+18;
   }
@@ -366,11 +390,15 @@ function diagram(model, expr, interactive=false, per32=false) {
     <rect x="161" y="13" width="36" height="20" rx="10" fill="${decimal?green:"#606566"}"/>
     <circle cx="${decimal?187:171}" cy="23" r="7" fill="white"/>
     ${text(205,28,"dec",13,ink,"start")}</g>` : "";
-  const topLabel=plan ? text(166,29,"Per32  ·  "+(split?"Logical view":"Parent only"),13,ink,"start") :
+  const topLabel=split ? text(166,29,"Per32  ·  Indexed Mark",13,ink,"start")+
+    text(left+frontWidth+14,29,"TR = "+hex(trMask,8),13,ink,"start")+
+    text(pinX-46,29,"Finish  ·  after all FEMs",13,"#6846a0","start") :
+    plan ? text(166,29,"Per32  ·  Parent only",13,ink,"start") :
     rows.length ? text(x(1),29,"Subgroup",13)+text(x(2),29,"Group",13) : "";
+  const exprX=split ? pinX+142 : x(2)+86;
   const title=text(16,29,"Input",14,ink,"start")+control+topLabel+
-    text(x(2)+86,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
-  const w=Math.max(width,x(2)+160+expr.length*9);
+    text(exprX,29,formatExpression("OUT = "+expr,true)[0],13,ink,"start");
+  const w=Math.max(width,exprX+74+expr.length*9);
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+Math.max(y,bottom,diagramBottom)+'" font-family="Noto Serif,Noto Serif JP,serif" font-weight="600">'+
     title+'<path stroke="#ced3d1" d="M14 45 H'+(w-14)+'"/>'+frames+wires+nodes+'</svg>';
   return {svg,w,on:out.on};
@@ -381,15 +409,17 @@ const examples=[
   ["0-0 0-0 0 1 1 2","(0 & 1) | (2 & 1)",[0,1,3]],
   ["0 1 2","0 & 1 & !2",[0,1]],
   ["","0 & 1",Array.from({length:40},(_,i)=>i)],
-  ["0-0 0-0 0-1 0-1 1","0 & !1",[0,1]]
+  ["0-0 0-0 0-1 0-1 1","0 & !1",[0,1]],
+  ["0-0 0-0 0-0 0-0 0-0 0-1 0-1 0-1 0-1 0-1 1","0 & !1",[0,1,2,3,4]]
 ];
 let current;
 function preset() {
   const i=$("example").selectedIndex;
   const [ids,expr,on]=examples[i];
-  $("per32").checked=i===5;
+  $("per32").checked=i===5 || i===6;
   const lines = (i===4?Array.from({length:40},(_,j)=>Math.floor(j/20)+"-0"):ids.split(" ")).map((id,j)=>{
     if (i===5) return "("+id+" 1 "+[0,1,8,9,10][j]+" 0)";
+    if (i===6) return "("+id+" 1 "+(j<5?j:j-1)+" 0)";
     const [f,ch,shift]=i===4?[Math.floor(j/20),j%20,0]:i===2?
       [[0,0,0],[1,0,-2],[0,1,0],[0,2,0],[1,2,0],[0,1,-3]][j]:
       [j%2,Math.floor(j/2),j===1?-2:0];
@@ -436,7 +466,7 @@ function toggle(event) {
   if(event.type==="keydown") $("canvas").querySelector('[data-input="'+input+'"]').focus();
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = {compile, diagram};
+  module.exports = {compile, diagram, per32Plan};
 } else {
   initBrowser();
 }

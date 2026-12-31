@@ -6,7 +6,8 @@ const p=await b.newPage();
 p.on("pageerror",console.error);
 await p.addInitScript(()=>{let db=["(0 0xc0a80101 0 0)","0"];window.__TAURI__={core:{invoke:async(cmd, {change}={})=>cmd==="destination"?"Test DB":change?db=change[1]:db}}});
 await p.goto('file://'+process.cwd()+'/ui/index.html');
-assert.equal(await p.locator('#names option').count(),6);
+const defaults=7;
+assert.equal(await p.locator('#names option').count(),defaults);
 assert(await p.isHidden('#state'));
 assert.equal(await p.evaluate(()=>{
   const bottom=document.querySelector('#control>.bar').getBoundingClientRect().bottom;
@@ -45,7 +46,7 @@ const snapshot=()=>p.evaluate(()=>['signals','expr','canvas'].map(id=>{
   const el=document.getElementById(id);
   return el.value??el.innerHTML;
 }));
-for(const i of [1,2,3,4,5,0]){
+for(const i of [1,2,3,4,5,6,0]){
   await p.selectOption('#example',{index:i});
   const expected=await snapshot();
   await p.fill('#expr','(');
@@ -61,11 +62,11 @@ for(const i of [1,2,3,4,5,0]){
   }));
 }
 await p.check('#per32');
-// Example 1 uses two FEMs. Only the two subgroup ANDs are front logic.
+// Check actual geometry, including which OR gates are inside the bank.
 const checkFronts=async expected=>{
   const inside=await p.locator("#canvas svg").evaluate(svg=>{
     const frames=[...svg.querySelectorAll(".lut-front rect")].map(el=>el.getBoundingClientRect());
-    const labels=[...svg.querySelectorAll("text")].filter(el=>!el.closest(".lut-front"));
+    const labels=[...svg.querySelectorAll("text")].filter(el=>!el.closest(".lut-front, .slot"));
     return frames.map(f=>labels.filter(el=>{
       const r=el.getBoundingClientRect();
       return r.left<f.right && r.right>f.left && r.top<f.bottom && r.bottom>f.top;
@@ -74,12 +75,14 @@ const checkFronts=async expected=>{
   assert.deepEqual(inside,expected);
 };
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
-await checkFronts([["AND","AND","G0-0","G0-1"]]);
-assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
+await checkFronts([["AND","AND","G0","G0-0","G0-1","G1","OR","OR"]]);
+assert.match(await p.textContent(".lut-front"),/6\/8 inputs/);
+assert.match(await p.textContent(".lut-front"),/Input 0x13.*Mask 0x00000003/);
+assert.deepEqual(await p.locator('.slot').allTextContents(),["bit 0","bit 1","bit 2","bit 3","bit 4","bit 5"]);
 assert(await p.locator(".tr-bit path").evaluateAll(paths=>
   paths.length>0 && paths.every(el=>/^[MHV0-9. -]+$/.test(el.getAttribute("d")))));
-assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
-assert.deepEqual(await signalNames(1),["E","F"]);
+assert.deepEqual(await signalNames(0),["G0-0 G0-1"]);
+assert.deepEqual(await signalNames(1),["E F"]);
 assert.equal(await p.locator('#canvas text').filter({hasText:/^OR$/}).count(),2);
 // Check both intermediate TR bits and the final result for every input.
 async function checkTruth(inputs, secondGroup, final){
@@ -99,21 +102,23 @@ async function checkTruth(inputs, secondGroup, final){
 await checkTruth(6,mask=>!!(mask&48),(a,b)=>a&&b);
 await p.selectOption('#example',{index:1});
 await p.check('#per32');
-await checkFronts([]);
+await checkFronts([["G2","OR"]]);
+assert.match(await p.textContent(".lut-front"),/5\/8 inputs/);
 await p.selectOption('#example',{index:2});
 await p.check('#per32');
-await checkFronts([["AND","G0-0"]]);
-assert.deepEqual(await signalNames(0),["G0-0","C"]);
+await checkFronts([["AND","G0","G0-0","G1","OR","OR"]]);
+assert.deepEqual(await signalNames(0),["G0-0 C"]);
 await p.fill('#signals','(0-0 1 0 0) (0-0 1 1 0) (0-1 1 2 0) (0-1 1 3 0) (1 1 4 0) (2 1 5 0)');
-await checkFronts([["AND","AND","G0-0","G0-1"]]);
-assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
+await checkFronts([["AND","AND","G0","G0-0","G0-1","OR"]]);
+assert.deepEqual(await signalNames(0),["G0-0 G0-1"]);
 await p.selectOption('#example',{index:5});
 assert(await p.isChecked('#per32'));
-await checkFronts([["AND","G0-0"],["AND","G0-1"]]);
+await checkFronts([["AND","AND","G0","G0-0","G0-1","OR"]]);
+assert.match(await p.textContent(".lut-front"),/5\/8 inputs/);
 assert.equal(await p.locator('.lut-parent').count(),1);
 const sources=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-subtr]').evaluateAll(nodes=>nodes.map(n=>n.dataset.subtr));
-assert.deepEqual(await sources(0),["0","1"]);
-assert.deepEqual(await sources(1),["1"]);
+assert.deepEqual(await sources(0),["0"]);
+assert.deepEqual(await sources(1),["0"]);
 const diagram=await p.textContent("#canvas");
 assert.match(diagram,/Front LUT/);
 assert.match(diagram,/Parent LUT/);
@@ -133,9 +138,32 @@ assert.match(await p.textContent('#canvas'),/TRIG = 0/);
 await p.uncheck('#per32');
 assert.equal(await p.locator('.lut-front').count(),0);
 assert.match(await p.textContent('#canvas'),/TRIG = 0/);
-// Both SubTRs can set G0. G1 must suppress either contribution.
+// Both ANDs in SubTR 0 can set G0. G1 must suppress either contribution.
 await p.check('#per32');
 await checkTruth(5,mask=>!!(mask&16),(a,b)=>a&&!b);
+// Example 7 duplicates ch 4 in both banks. One click changes both inputs.
+await p.selectOption('#example',{index:6});
+assert(await p.isChecked('#per32'));
+await checkFronts([["AND","G0-0"],["AND","G0-1"]]);
+assert.deepEqual(await sources(0),["0","1"]);
+assert.deepEqual(await sources(1),["0"]);
+assert.equal(await p.locator('#canvas text').filter({hasText:/^OR$/}).count(),1);
+const shared=p.locator('[data-key="1/4/0"]');
+assert.equal(await shared.count(),2);
+assert.match(await p.textContent('#canvas'),/TR = 0x00000001.*TRIG = 1/);
+await shared.last().click();
+assert.deepEqual(await shared.evaluateAll(es=>es.map(e=>e.getAttribute("aria-pressed"))),["false","false"]);
+assert.match(await p.textContent('#canvas'),/TR = 0x00000000.*TRIG = 0/);
+await p.click('#clear');
+for (const ch of [4,5,6,7,8]) await p.locator('[data-key="1/'+ch+'/0"]').first().click();
+assert.match(await p.textContent('#canvas'),/TR = 0x00000001.*TRIG = 1/);
+await p.click('#all');
+assert.match(await p.textContent('#canvas'),/TR = 0x00000003.*TRIG = 0/);
+await p.fill('#expr','31');
+await p.fill('#signals','(31-0 1 0 -1) (31-0 1 0 -1) (31-0 1 0 1)');
+assert.equal(await p.locator('.slot').count(),2);
+await p.click('#all');
+assert.match(await p.textContent('#canvas'),/TR = 0x80000000.*Mask 0x80000000.*TRIG = 1/);
 await p.selectOption('#example',{index:4});
 await p.check('#per32');
 assert.match(await p.innerText('#message'),/8入力/);
@@ -146,8 +174,8 @@ await p.selectOption('#example',{index:0});
 await p.fill('#name',await p.locator('#names option').first().innerText());
 await singleClick('#name','#storePreset');
 await p.reload();
-assert.equal(await p.locator('#names option').count(),7);
-await p.selectOption('#names',{index:6});
+assert.equal(await p.locator('#names option').count(),defaults+1);
+await p.selectOption('#names',{index:defaults});
 await p.click('#pull');
 assert(await p.isDisabled('#send'));
 await p.click('#loadPreset');
@@ -216,16 +244,16 @@ const remote=await p.innerText('#remote');
 await p.click('#deletePreset');
 assert.match(await p.innerText('#deleteQuestion'),/English test/);
 await p.keyboard.press('Escape');
-assert.equal(await p.locator('#names option').count(),8);
+assert.equal(await p.locator('#names option').count(),defaults+2);
 await p.click('#deletePreset');
 await p.click('#confirmDelete');
-await p.waitForFunction(()=>document.querySelector('#names').options.length===7);
+await p.waitForFunction(n=>document.querySelector('#names').options.length===n,defaults+1);
 assert(await p.isDisabled('#deletePreset'));
 assert.deepEqual(await snapshot(),beforeDelete);
 assert.equal(await p.innerText('#remote'),remote);
 assert.equal(await p.evaluate(()=>window.pushes),1);
 await p.reload();
-assert.equal(await p.locator('#names option').count(),7);
+assert.equal(await p.locator('#names option').count(),defaults+1);
 assert.equal(await p.evaluate(()=>localStorage.getItem('logicfilter:English test')),null);
 for(let width of [1230,390]){
  await p.setViewportSize({width,height:900});

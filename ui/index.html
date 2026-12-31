@@ -41,6 +41,7 @@ th,td{border:1px solid #ced3d1;text-align:center;padding:3px 6px}
 th{background:#f3f5f4}
 #formula{flex:1 1 220px}
 .lut-mode{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+#viewer:not(:has(#per32:checked)) .per32-note{display:none}
 .lut-mode input{width:auto;margin:0;accent-color:#17593e}
 .diagram-tools{margin-top:8px;gap:14px}
 @media screen{
@@ -111,7 +112,7 @@ select{max-width:100%}
 
 <div id="viewer">
 <div class="bar"><h1 data-en="Trigger circuit">トリガー回路図</h1>
-<select class="push" id="example" aria-label="設定例"><option data-en="1. Subgroups and groups">例 1　サブグループとグループ</option><option data-en="2. Direct inputs only">例 2　直接指定のみ</option><option data-en="3. Direct inputs and subgroups">例 3　直接指定とサブグループの混在</option><option data-en="4. NOT gate">例 4　NOTゲート</option><option data-en="5. Many-input coincidence">例 5　いっぱいコインシデンス</option><option data-en="6. Per32 (two front LUTs)">例 6　Per32（2つの前段LUT）</option></select>
+<select class="push" id="example" aria-label="設定例"><option data-en="1. Subgroups and groups">例 1　サブグループとグループ</option><option data-en="2. Direct inputs only">例 2　直接指定のみ</option><option data-en="3. Direct inputs and subgroups">例 3　直接指定とサブグループの混在</option><option data-en="4. NOT gate">例 4　NOTゲート</option><option data-en="5. Many-input coincidence">例 5　いっぱいコインシデンス</option><option data-en="6. Per32 (one front LUT)">例 6　Per32（1枚の前段LUT）</option><option data-en="7. Per32 (two front LUTs)">例 7　Per32（2枚の前段LUT）</option></select>
 <button id="restore" data-en="Reset example">例に戻す</button></div>
 <div class="bar diagram-tools">
 <label class="lut-mode"><input type="checkbox" id="per32"><span data-en="Per32 LUT boundaries">Per32 の LUT 境界</span></label>
@@ -125,6 +126,7 @@ select{max-width:100%}
 <strong style="color:#17593e"><span>●</span> high</strong>
 <strong style="color:#606566"><span>○</span> low</strong></div>
 <p data-en="Every input in a subgroup must be active (AND). Any active input in a group is enough (OR).">同じサブグループは全入力が必要（AND）。同じグループ内ではいずれかの入力が成立すれば通過（OR）。</p>
+<p class="per32-note" data-en="Per32 shows one time bin after offset and window processing. Identical signals toggle together. The front LUT masks are ORed into TR before the parent expression is evaluated.">Per32 は時刻補正と窓処理後の 1 ビンを表示します。同じ信号は連動します。各前段 LUT の出力を OR して TR を作り、親式を評価します。</p>
 </section>
 </div></div>
 </main>
