@@ -92,6 +92,8 @@ const checkFronts=async expected=>{
     }).map(el=>el.textContent).sort());
   });
   assert.deepEqual(inside,expected);
+  assert.deepEqual(await p.locator(".lut-front text").allTextContents(),
+    expected.map((_,bank)=>"Front LUT "+bank));
   // Each slot is plain text just above the horizontal input wire.
   assert(await p.locator("#canvas svg").evaluate(svg=>{
     const wires=[...svg.querySelectorAll(":scope > path")];
@@ -152,7 +154,6 @@ await checkConnections(2);
 await checkLayout(1);
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
 await checkFronts([["AND","AND","G0-0","G0-1"]]);
-assert.equal(await p.textContent(".lut-front"),"Front LUT");
 assert.equal(await p.getAttribute(".lut-front","data-input-bits"),"3");
 assert.equal(await p.getAttribute(".lut-front","data-fired"),"1");
 assert.doesNotMatch(await p.textContent("#canvas"),/Indexed Mark|Finish|TR =|Input 0x|Fire 0x|256 × 32 bit/);
@@ -200,7 +201,6 @@ assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
 await p.selectOption('#example',{index:5});
 assert(await p.isChecked('#per32'));
 await checkFronts([["AND","AND","G0-0","G0-1"]]);
-assert.equal(await p.textContent(".lut-front"),"Front LUT");
 assert.equal(await p.locator('.lut-parent').count(),1);
 const sources=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-subtr]').evaluateAll(nodes=>nodes.map(n=>n.dataset.subtr));
 assert.deepEqual(await sources(0),["0","0"]);
@@ -287,7 +287,7 @@ assert(await p.isEnabled('#save'));
 await checkLayout(4);
 await checkFronts(Array.from({length:5},(_,i)=>["AND","G"+i+"-0"]));
 assert(await p.locator('.lut-front').evaluateAll(frames=>frames.every(el=>
-  el.textContent==="Front LUT" && el.dataset.inputBits==="255" && el.dataset.fired==="1")));
+  el.dataset.inputBits==="255" && el.dataset.fired==="1")));
 await checkOutput(0x0000001F,1);
 // Dropping any one of the 40 physical inputs must break the coincidence.
 const keys=await p.locator('#canvas [data-key]').evaluateAll(es=>es.map(e=>e.dataset.key));

@@ -51,7 +51,7 @@ GUI の例 1 は A・B・E が ON で始まります。G0-0 の成立と直接�
   -o trigger-per32.svg
 ```
 
-![例 6。ch 0・1・8・9 を同じ SubTR の bit 0～3 へ配置し、ch 10 は G1 に直結](docs/images/trigger-per32.svg)
+![例 6。ch 0・1・8・9 をFront LUT 0 の bit 0～3 へ配置し、ch 10 は G1 に直結](docs/images/trigger-per32.svg)
 
 1 FEM でもチャンネル番号を 8 で割って区切ることはありません。2 個の AND に使う 4 信号が 1 枚に収まります。直接入力 E（ch 10）は LUT を通りません。GUI では A・B が ON で始まり、E を ON にすると `G0 AND NOT G1` が偽になります。
 
@@ -59,7 +59,7 @@ GUI の例 1 は A・B・E が ON で始まります。G0-0 の成立と直接�
 
 ![例 7。ch 4 を共有する 5 入力 AND を 2 枚に分け、G0 の手前で OR](docs/images/trigger-per32-example7.svg)
 
-ch 0～4 と ch 4～8 の AND は合わせて 9 信号なので別の表に入ります。ch 4（E と F）は SubTR 0 の bit 4 と SubTR 1 の bit 0 に入り、どちらをクリックしても連動します。両方の表の出力を枠外で OR して G0 を作ります。ch 9（K）は表を通らず G1 へ直結します。
+ch 0～4 と ch 4～8 の AND は合わせて 9 信号なので別の表に入ります。ch 4（E と F）は Front LUT 0 の bit 4 と Front LUT 1 の bit 0 に入り、どちらをクリックしても連動します。両方の表の出力を枠外で OR して G0 を作ります。ch 9（K）は表を通らず G1 へ直結します。
 
 **配置と評価の規則**
 

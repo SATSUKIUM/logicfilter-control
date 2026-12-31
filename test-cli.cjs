@@ -30,7 +30,7 @@ const per32=draw("0 & !1",signals);
 assert.equal(per32.match(/class="lut-front"/g).length,1);
 assert.equal(per32.match(/stroke-dasharray/g).length,2);
 assert.equal(slotCount(per32),4);
-for (const part of [">Front LUT<",">Parent LUT<",">G0<",">G1<",">NOT<",">G0-0<",">G0-1<"]) {
+for (const part of [">Front LUT 0<",">Parent LUT<",">G0<",">G1<",">NOT<",">G0-0<",">G0-1<"]) {
   assert.ok(per32.includes(part),part);
 }
 assert.doesNotMatch(per32,/Input 0x|Fire 0x|Per32|Indexed Mark|Finish|TR =|256 × 32 bit|Fire\[|TR\[|tr-mask|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
@@ -64,7 +64,9 @@ assert.equal(packed.match(/lut-front/g).length,1);
 assert.equal(slotCount(packed),8);
 assert.equal(packed.match(/data-direct=/g).length,1);
 assert.equal(draw("0",eight+" (0 1 0 0)").match(/lut-front/g).length,1);
-assert.equal(draw("0",eight+" "+subgroup(2,8,2)).match(/lut-front/g).length,2);
+const twoBanks=draw("0",eight+" "+subgroup(2,8,2));
+assert.equal(twoBanks.match(/lut-front/g).length,2);
+assert.deepEqual(twoBanks.match(/>Front LUT [0-9]+</g),[">Front LUT 0<",">Front LUT 1<"]);
 const shared=draw("0",subgroup(0,0,5)+" "+subgroup(1,0,2)+" "+subgroup(1,5,3));
 assert.equal(shared.match(/lut-front/g).length,1);
 assert.equal(slotCount(shared),8);

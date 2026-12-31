@@ -362,7 +362,7 @@ function diagram(model, expr, decimal=false, per32=false) {
         const on=!!(fired & (1<<fire));
         nets.get(label).sources.push({...pos,on,bank,fire,source:term.label});
       });
-      frame("front",left+16,start,left+frontWidth,y-14,"Front LUT",
+      frame("front",left+16,start,left+frontWidth,y-14,"Front LUT "+bank,
         ' data-input-bits="'+input+'" data-fired="'+fired+'"');
       y+=64;
     }
