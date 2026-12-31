@@ -74,7 +74,10 @@ const checkFronts=async expected=>{
   assert.deepEqual(inside,expected);
 };
 const signalNames=bit=>p.locator('.tr-bit[data-bit="'+bit+'"] [data-source]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));
-await checkFronts([["AND","G0-0"],["AND","G0-1"]]);
+await checkFronts([["AND","AND","G0-0","G0-1"]]);
+assert.match(await p.textContent(".lut-front"),/4\/8 inputs/);
+assert(await p.locator(".tr-bit path").evaluateAll(paths=>
+  paths.length>0 && paths.every(el=>/^[MHV0-9. -]+$/.test(el.getAttribute("d")))));
 assert.deepEqual(await signalNames(0),["G0-0","G0-1"]);
 assert.deepEqual(await signalNames(1),["E","F"]);
 assert.equal(await p.locator('#canvas text').filter({hasText:/^OR$/}).count(),2);

@@ -139,30 +139,37 @@ function per32Plan({root, rows, unused}) {
   const channel=k=>Number(k.split("/")[1]);
   const fixed=new Set(keys.map(k=>k.split("/")[0])).size===1 &&
     new Set(keys.map(channel)).size===keys.length && keys.every(k=>channel(k)<40);
-  const fronts=new Map(), direct=[];
+  const blocks=[], direct=[], subgroups=[];
   let maxTerms=0;
   for (const group of groups.values()) {
     maxTerms=Math.max(maxTerms,group.children.length);
     for (const term of group.children) {
-      const rows=term.children || [term];
-      const inputs=new Set(rows.map(r=>r.key));
-      const bank=fixed ? Math.floor(channel(rows[0].key)/8) : null;
-      const source={label:group.label,term,bank};
-      if (rows.length===1) {
-        direct.push({...source,term:rows[0]});
+      const signals=term.children || [term];
+      const bank=fixed ? Math.floor(channel(signals[0].key)/8) : null;
+      if (signals.length===1) {
+        direct.push({label:group.label,term:signals[0],bank});
         continue;
       }
-      check(inputs.size<=8,term.label+tr(" の AND は8入力を超えるため、前段LUTに収まりません。"," has more than 8 inputs and cannot fit in a front LUT."));
-      check(!fixed || rows.every(r=>Math.floor(channel(r.key)/8)===bank),
+      const keys=new Set(signals.map(r=>r.key));
+      check(keys.size<=8,term.label+tr(" の AND は8入力を超えるため、前段LUTに収まりません。"," has more than 8 inputs and cannot fit in a front LUT."));
+      check(!fixed || signals.every(r=>Math.floor(channel(r.key)/8)===bank),
         term.label+tr(" の AND は ch/8 の区画をまたぐため、1つの前段LUTに収まりません。"," crosses ch/8 banks and cannot fit in a single front LUT."));
-      // For multiple FEMs there is no measured ch/8 mapping. Show each
-      // subgroup on its own instead of inferring a physical bank assignment.
-      const key=bank ?? term.label;
-      if (!fronts.has(key)) fronts.set(key,{bank,terms:[]});
-      fronts.get(key).terms.push(source);
+      subgroups.push({label:group.label,term,bank,keys});
     }
   }
-  const blocks=[...fronts.values()];
+  // Keep hardware channel banks when defined. Otherwise illustrate a packing
+  // of whole ANDs, sharing identical (FEM, channel, offset) input bits.
+  if (!fixed) subgroups.sort((a,b)=>b.keys.size-a.keys.size);
+  for (const source of subgroups) {
+    const {bank,keys}=source;
+    let block=blocks.find(b=>fixed ? b.bank===bank : new Set([...b.keys,...keys]).size<=8);
+    if (!block) {
+      block={bank,terms:[],keys:new Set()};
+      blocks.push(block);
+    }
+    for (const k of keys) block.keys.add(k);
+    block.terms.push(source);
+  }
   if (fixed) blocks.sort((a,b)=>a.bank-b.bank);
   return {span,fixed,blocks,direct,maxTerms,pins:ids.map(id=>"G"+id)};
 }
@@ -185,11 +192,7 @@ function diagram(model, expr, interactive=false, per32=false) {
   }
   const forks=[...nets.values()].filter(net=>net.pins.length>1).length;
   const frontWidth=plan?.blocks?.length ? (plan.fixed?326:218) : 0;
-  const trX=left+frontWidth+182, pinX=trX+178+forks*12;
   const x=d=>split && d>2 ? pinX+138*(d-2) : left+138*d;
-  const parentRight=split ? Math.max(x(root.depth)+61,pinX+112) : x(root.depth)+60;
-  const trigX=plan ? parentRight+152 : x(root.depth)+165;
-  const width = trigX+140;
   const ink = "#2e2d2c", green = "#17593e";
   let y=plan?122:86, wires="", nodes="", index=0;
   let inParent=false, frames="", diagramBottom=0;
@@ -239,11 +242,35 @@ function diagram(model, expr, interactive=false, per32=false) {
   }
   function drawTR(firstY) {
     const wire=(d,high)=>'<path d="'+d+'" fill="none" stroke="'+(high?green:"#969f9f")+'" stroke-width="'+(high?2.8:1.7)+'"/>';
-    let fork=0, spare=plan.pins.length;
-    for (const [label,net] of nets) {
+    let spare=plan.pins.length;
+    const routes=[];
+    for (const net of nets.values()) {
       const {sources,pins}=net;
+      net.cy=firstY+(pins.length ? pins[0] : spare++)*pitch;
+      sources.forEach((p,i)=>{
+        p.end=net.cy+inputOffset(i,sources.length,gateHeight(sources.length));
+        routes.push(p);
+      });
+    }
+    // Orthogonal routing: turn inner wires first. Reuse a vertical track
+    // only for disjoint runs, keeping crossings distinct from junctions.
+    const tracks=[];
+    const order=p=>p.y<p.end ? -p.y : p.y;
+    for (const p of routes.sort((a,b)=>order(a)-order(b))) {
+      const lo=Math.min(p.y,p.end), hi=Math.max(p.y,p.end);
+      let lane=0;
+      while (tracks[lane]?.some(t=>lo<t.hi+6 && hi>t.lo-6)) lane++;
+      (tracks[lane]??=[]).push({lo,hi});
+      p.lane=lane;
+    }
+    const start=left+frontWidth+12;
+    const trX=start+Math.max(154,96+12*tracks.length);
+    const pinX=trX+178+forks*12;
+    const spacing=Math.min(22,(trX-60-start)/tracks.length);
+    let fork=0;
+    for (const [label,net] of nets) {
+      const {sources,pins,cy}=net;
       const bit=label.slice(1);
-      const cy=firstY+(pins.length ? pins[0] : spare++)*pitch;
       const on=sources.some(p=>p.on);
       net.on=on;
       const h=gateHeight(sources.length);
@@ -251,15 +278,14 @@ function diagram(model, expr, interactive=false, per32=false) {
       // Route each subgroup or direct input to its own gate input. The white
       // clearance at crossings distinguishes them from junction dots.
       wires+='<g class="tr-bit" data-bit="'+bit+'" data-value="'+Number(on)+'">';
-      sources.forEach((p,i)=>{
-        const end=cy+inputOffset(i,sources.length,h);
-        const start=left+frontWidth+12;
-        const curve='M'+start+' '+p.y+' C'+(start+62)+' '+p.y+' '+(trX-108)+' '+end+' '+(trX-50)+' '+end;
+      for (const p of sources) {
+        const bend=(start+trX-50)/2+(p.lane-(tracks.length-1)/2)*spacing;
+        const path='M'+start+' '+p.y+' H'+bend+' V'+p.end+' H'+(trX-50);
         const bank=p.bank===null ? "" : ' data-subtr="'+p.bank+'"';
         wires+='<g data-source="'+p.source+'"'+bank+'>'+wire('M'+p.x+' '+p.y+' H'+start,p.on)+
-          '<path d="'+curve+'" fill="none" stroke="white" stroke-width="6"/>'+
-          wire(curve+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
-      });
+          '<path d="'+path+'" fill="none" stroke="white" stroke-width="6"/>'+
+          wire(path+' H'+(merge?trX-20:trX+36),p.on)+'</g>';
+      }
       if (merge) gate({op:"|"},trX,cy,h,false,on);
       nodes+=text(trX+74,cy-9,'TR['+bit+']',14,on?green:ink);
       wires+=wire('M'+(trX+36)+' '+cy+' H'+(pins.length?pinX-30:pinX-58),on);
@@ -276,6 +302,7 @@ function diagram(model, expr, interactive=false, per32=false) {
       }
       wires+='</g>';
     }
+    return pinX;
   }
   function frame(kind,a,b,right,bottom,label) {
     const front=kind==="front", color=front?"#126a79":"#6846a0";
@@ -289,10 +316,10 @@ function diagram(model, expr, interactive=false, per32=false) {
     function connect({label,term,bank}) {
       nets.get(label).sources.push({...place(term),bank,source:term.label});
     }
-    for (const {bank,terms} of plan.blocks) {
+    for (const {bank,terms,keys} of plan.blocks) {
       const start=y-62;
       terms.forEach(connect);
-      const detail=bank===null ? "" : " · SubTR "+bank+" · ch "+(8*bank)+"–"+(8*bank+7)+" · 256 × 32 bit";
+      const detail=bank===null ? " · "+keys.size+"/8 inputs" : " · SubTR "+bank+" · ch "+(8*bank)+"–"+(8*bank+7)+" · 256 × 32 bit";
       frame("front",left+16,start,left+frontWidth,y-14,"Front LUT"+detail);
       y+=64;
     }
@@ -303,9 +330,12 @@ function diagram(model, expr, interactive=false, per32=false) {
     const span=(plan.pins.length+unused.length-1)*pitch;
     const base=Math.max(y-(plan.direct.length?14:78),top+110+span);
     y=(top+base-span)/2+12;
-    drawTR(y);
     diagramBottom=base+18;
   }
+  const pinX=split?drawTR(y):0;
+  const parentRight=split ? Math.max(x(root.depth)+61,pinX+112) : x(root.depth)+60;
+  const trigX=plan ? parentRight+152 : x(root.depth)+165;
+  const width = trigX+140;
   const parentTop=y-62;
   inParent=split;
   const out=place(root), color=out.on?green:"#42413f";

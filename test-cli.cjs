@@ -47,7 +47,20 @@ assert.doesNotMatch(draw("31","(31 1 39 0)"),/lut-front/);
 assert.match(draw("31","(31-1 1 38 0) (31-1 1 39 0)"),/SubTR 4/);
 assert.doesNotMatch(draw("0","(0-1 1 0 0)"),/lut-front/);
 const mixed=draw("0 & 1","(0-0 1 0 0) (0-0 2 0 0) (0-1 1 1 0) (0-1 2 1 0) (1 1 2 0) (1 2 2 0)");
-assert.equal(mixed.match(/lut-front/g).length,2);
+assert.equal(mixed.match(/lut-front/g).length,1);
+assert.match(mixed,/4\/8 inputs/);
+// Whole AND terms only. Direct inputs do not take up front LUT slots.
+const subgroup=(id,start,count)=>Array.from({length:count},(_,i)=>"(0-"+id+" "+(1+i%2)+" "+(start+i)+" 0)").join(" ");
+const eight=subgroup(0,0,5)+" "+subgroup(1,5,3);
+const packed=draw("0",eight+" (0 2 9 0)");
+assert.equal(packed.match(/lut-front/g).length,1);
+assert.match(packed,/8\/8 inputs/);
+assert.equal(draw("0",eight+" "+subgroup(2,8,2)).match(/lut-front/g).length,2);
+// The two five-input ANDs share two FEM/channel/offset signals.
+const shared=draw("0",subgroup(0,0,5)+" "+subgroup(1,0,2)+" "+subgroup(1,5,3));
+assert.equal(shared.match(/lut-front/g).length,1);
+assert.match(shared,/8\/8 inputs/);
+assert.equal(draw("0",subgroup(0,0,5)+" "+subgroup(1,0,2).replace(" 0)"," 1)")+" "+subgroup(1,5,3)).match(/lut-front/g).length,2);
 assert.equal(mixed.match(/>OR</g).length,2);
 assert.doesNotMatch(mixed,/SubTR|data-subtr/);
 assert.match(draw("0","(0-1 1 0 0) (0-1 2 0 0)"),/Logical view/);
