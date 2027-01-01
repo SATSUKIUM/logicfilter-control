@@ -4,11 +4,38 @@ LogicFilterのインタラクティブなパラメータのチェックのため
 
 ![LogicFilter Controller の macOS 版。左にパラメータ編集欄、右にトリガー回路図を表示](docs/images/logicfilter-controller-macos.png)
 
-OSのWEBレンダラーを使うためにTauri 2(GUI)に依存しています。ui/index.html はブラウザ単体でプレビュー可能。
+GUIの処理を、Tauri 2に依存しています。OSのWEBレンダラーを流用するためです。
+
+ui/index.html はブラウザ単体でプレビューできます。
+
+## 起動
+
+Rust と Tauri 2 の OS 別ビルド依存を用意する。Linux では WebKitGTK 4.1 が必要。
+
+### macOS
+リポジトリ直下の `LogicFilter Controller.app` を開く。
+ローカル用の .app を再生成する場合は Tauri CLI 2 を使用する。
+
+```sh
+cargo tauri build --debug --bundles app
+app="LogicFilter Controller.app"
+ditto "src-tauri/target/debug/bundle/macos/$app" "$app"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+open "$app"
+```
+
+### Linux またはターミナルからの起動
+
+```sh
+cargo build --manifest-path src-tauri/Cargo.toml
+# 未指定時はオフライン。下記は専用のテスト用 Redis がある場合の例
+LF_REDIS_URL=redis://127.0.0.1:16379/2 src-tauri/target/debug/logicfilter-controller
+```
 
 ## CLI で回路図を SVG に出力
 
-Node.js 22 以降で実行できます。npm install、Tauri、Redis は不要です。
+Node.js 22 以降で実行できます。
 リポジトリのルートで `node --version` を確認し、`./logicfilter-diagram --help` で使い方を表示できます。
 `node` が PATH にない場合は、`/path/to/node ./logicfilter-diagram --help` のように Node.js の実行ファイルを直接指定してください。
 
@@ -27,7 +54,7 @@ Node.js 22 以降で実行できます。npm install、Tauri、Redis は不要�
 
 ![0 & (1 | !2) の回路図](docs/images/trigger-circuit.svg)
 
-### Per32 の LUT 境界
+<!-- ### Per32 の LUT 境界
 
 「Per32 の LUT 境界」をオンにすると、CPU 版の `per32::Plan(pack=true)` と同じ手順で前段 LUT を配置します。図は時刻補正と窓処理を終えた **1 ビン** の判定です。入力をクリックすると、配線の色と親式の結果（TRIG）が変わります。図の下の `uint32_t* TimeRegion` 欄には、左端の G31 から右端の G0 までの 32 ビットを一列に並べ、8 ビットごとに太線で区切ります。成立したグループは緑の 1、それ以外は 0 です。印刷には TimeRegion 欄も含み、SVG には回路図だけを保存します。
 
@@ -67,7 +94,7 @@ ch 0～4 と ch 4～8 の AND は合わせて 9 信号なので別の表に入�
 - 項内は FEM ID、チャンネル、符号付きオフセットの数値順です。表に初めて入る信号に bit 0 から順に割り当てます。同じ表では同一信号を再利用し、別の表でも必要なら両方に登録します。C++ 版が区別する左右の窓幅は 4 項目の入力形式にないため、全信号で共通と仮定します。
 - CPU 版では Indexed Mark が FEM ID とチャンネルから全宛先を引き、各ビンで表を引きます。成立した AND の宛先と直接入力をグループごとに OR して TimeRegion を作ります。全 FEM の処理後に「Parent LUT」の枠内で親式を評価します。親番号の最小から最大までの幅が 8 以下なら親表は 1 枚、広い場合は部分表と結合処理をまとめて表示します。
 - 複数の信号が合流するときは OR ゲートの上に、1 本なら配線の上にグループ名（G0、G1 など）を表示します。分岐には丸印、未使用の親には `Unused` が付きます。
-- 図では入力を直接切り替えてそのビンの真偽を確認できます。実際のヒット時刻からの窓処理や、HBF 内の立ち上がり時刻の抽出は行いません。CLI で信号を省略した場合は親式だけを表示します。
+- 図では入力を直接切り替えてそのビンの真偽を確認できます。実際のヒット時刻からの窓処理や、HBF 内の立ち上がり時刻の抽出は行いません。CLI で信号を省略した場合は親式だけを表示します。 -->
 
 ### オプション
 
@@ -84,30 +111,7 @@ ch 0～4 と ch 4～8 の AND は合わせて 9 信号なので別の表に入�
 全入力は OFF です。`-o` を省略すると標準出力に SVG を書きます。
 入力エラーは標準エラーに出し、終了コード 1 を返します。テストは `node test-cli.cjs` で実行できます。
 
-## 起動
 
-Rust と Tauri 2 の OS 別ビルド依存を用意する。Linux では WebKitGTK 4.1 が必要。
-
-### macOS
-リポジトリ直下の `LogicFilter Controller.app` を開く。
-ローカル用の .app を再生成する場合は Tauri CLI 2 を使用する。
-
-```sh
-cargo tauri build --debug --bundles app
-app="LogicFilter Controller.app"
-ditto "src-tauri/target/debug/bundle/macos/$app" "$app"
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
-open "$app"
-```
-
-### Linux またはターミナルからの起動
-
-```sh
-cargo build --manifest-path src-tauri/Cargo.toml
-# 未指定時はオフライン。下記は専用のテスト用 Redis がある場合の例
-LF_REDIS_URL=redis://127.0.0.1:16379/2 src-tauri/target/debug/logicfilter-controller
-```
 
 ## 仕様
 起動時にデータベースからパラメータを取得する。編集欄にはビューアのローカルの初期例が表示される。
