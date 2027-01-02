@@ -134,4 +134,13 @@ select{max-width:100%}
 </main>
 <script src="circuit.js"></script>
 <script src="controller.js"></script>
+<script>
+if (window.parent !== window && new URLSearchParams(location.search).get("embed") === "1") {
+  document.querySelector("main").style.paddingTop = "8px";
+  new ResizeObserver(() => {
+    const height = Math.ceil(document.body.getBoundingClientRect().height);
+    window.parent.postMessage({type: "lf-height", height}, "https://www.rcnp.osaka-u.ac.jp");
+  }).observe(document.body);
+}
+</script>
 </html>
